@@ -1,0 +1,106 @@
+--- a/web/app.js
++++ b/web/app.js
+@@ -2095,9 +2095,12 @@
+   const find=selector=>panel?panel.querySelector(selector):$(selector);
+   if(reaction)state.reactionTarget=reaction;
+   const categories=[['Tümü','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],['Yüzler','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M8 9h.01 M16 9h.01 M7 14q5 6 10 0'],['Kalpler','M12 20 4 12C-1 6 7 1 12 7c5-6 13-1 8 5Z'],['Hayvanlar','M3 4l5 4h8l5-4v10c0 5-4 7-9 7s-9-2-9-7Z M8 13h.01 M16 13h.01 M10 16l2 2 2-2'],['Diğer','m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z']];
+-  let category='Tümü',visible=72,previousQuery=null,previousCategory=null,previousVisible=0,previousReduced=null;
++  let category='Tümü',visible=72,previousQuery=null,previousCategory=null,previousVisible=0,previousReduced=null,filteredItems=null,filteredQuery=null,filteredCategory=null,filteredCatalog=null;
+   const draw=()=>{
+-    const q=find('#emoji-search').value.trim();const items=emojiItems.filter(e=>(category==='Tümü'||emojiCategory(e.emoji)===category)&&emojiMatches(e.emoji,q));
++    const q=find('#emoji-search').value.trim();
++    // Paging the same results must not rescan the entire Unicode catalog.
++    if(filteredCatalog!==emojiItems||filteredQuery!==q||filteredCategory!==category){filteredItems=emojiItems.filter(e=>(category==='Tümü'||emojiCategory(e.emoji)===category)&&emojiMatches(e.emoji,q));filteredCatalog=emojiItems;filteredQuery=q;filteredCategory=category;}
++    const items=filteredItems;
+     find('#emoji-results').textContent=items.length?`${Math.min(visible,items.length)} / ${items.length} emoji`: 'Emoji bulunamadı';
+     find('.emoji-categories').querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.category===category);b.setAttribute('aria-pressed',b.dataset.category===category)});
+     const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+@@ -3481,8 +3484,9 @@
+       break;
+     case "select-theme":
+       if(!["dark","light","ocean","forest","sand","rose"].includes(el.dataset.theme))break;
+-      await patchSettings({theme:el.dataset.theme});
++      {const page=state.page;await patchSettings({theme:el.dataset.theme});
+       if(modal.open)modal.close();
++      if(state.page===page){if(page==="settings")settings();else if(page==="peer"){const peer=state.room?.members.find(m=>m.id!==state.user.id);if(peer)profile(peer);}else if(page==="profile")profile();}}
+       notice("Tema kaydedildi.",2000,"success");
+       break;
+     case "dark":
+--- a/tests/test_madde13_ui_browser.py
++++ b/tests/test_madde13_ui_browser.py
+@@ -11,7 +11,7 @@
+ helpers=(root/'chat-tools.js').read_text().splitlines()[1:];helpers='\n'.join(helpers).replace('export ','')
+ with sync_playwright() as p:
+  b=p.chromium.launch(executable_path=os.environ.get('FS_CHROMIUM') or '/usr/bin/chromium',args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']);page=b.new_page(viewport={'width':390,'height':844});page.set_content('<div id="app"></div><dialog id="modal"></dialog>');page.add_style_tag(path=str(root/'style.css'))
+- page.evaluate('''()=>{const localStorage={};const $=s=>document.querySelector(s),app=$('#app'),modal=$('#modal'),self={id:'self',name:'Ben',nick:'ben',status:'online'},peer={id:'peer',name:'İpek',nick:'ipek',status:'busy'},third={id:'third',name:'Can',status:'offline'},direct={id:'d',kind:'direct',members:[self,peer]},group={id:'g',title:'Grup',kind:'group',members:[self,peer,third]};const state={user:self,token:'test',page:'home',settings:{messageAlerts:true},rooms:[direct,group],room:direct,selected:new Set()};let calls=[],locked=false;const localState={preferences:{archived:['g']}};const isLocked=()=>locked,escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),avatar=m=>'<span>'+escape(m?.name||'?')+'</span>',name=r=>r.title||r.members.filter(m=>m.id!==self.id).map(m=>m.name).join(', '),icon=()=>'',row=(a,i,t,sub='')=>`<button data-action="${a}">${escape(t)} ${escape(sub)}</button>`,notice=(...a)=>calls.push(['notice',...a]),field=(id)=>`<input id="${id}">`;function dialog(t,h){modal.innerHTML=h;modal.showModal()}function shell(t,h){app.innerHTML=h}function discardVoice(){}function selectedVoice(){return 'normal'}function voiceLabel(){return 'Normal'}function ringtoneLabel(){return 'Zil'}const callRingtones={selected:()=>'',muted:()=>false};async function api(...a){calls.push(['api',...a]);if(a[0]==='/contacts')return [peer,third,{id:'deleted',name:'Silinen Kişi',deleted:true}];if(a[0]==='/saved')return [{id:'saved1',room:'g',payload:{type:'text',text:'Kayıtlı deneme'}},{id:'private',room:'unknown',payload:{type:'text',text:'Kayıtlı gizli'}},{id:'once',room:'g',payload:{type:'file',name:'Kayıtlı fotoğraf',viewOnce:true}}];return []}async function homeList(){calls.push(['homeList'])}function home(){state.page='home'}async function openRoom(id){calls.push(['openRoom',id]);modal.close();state.room=state.rooms.find(r=>r.id===id);state.page='chat'}async function patchSettings(s){Object.assign(state.settings,s)}function showCall(){calls.push(['showCall'])}function renderCallSecurity(){}async function endCall(){const id=state.call.room.id;state.call=null;await openRoom(id);app.innerHTML='<textarea id="message-text"></textarea>'}function syncComposer(){}function rememberChat(){}const access={epoch:1,valid:e=>e===1},hiddenMessage=()=>false,decode=async m=>m,persistLocal=async()=>{};\n'''+helpers+'\n'+(root/'call-verification.js').read_text().replace('export ','')+'\n'+profile+'\n'+settings+'\n'+search+'\n'+actions+'''\nwindow.run=async(a,el)=>actions(a,el);window.state=state;window.direct=direct;window.group=group;window.calls=calls;window.settings=settings;window.profile=()=>profile(peer);window.locked=v=>locked=v;window.mod=modal;window.workspace=localState;window.callProof=()=>{const c={callId:'a'.repeat(32),securityExpanded:true,pc:{getStats:async()=>new Map([['t',{type:'transport',dtlsState:'connected',localCertificateId:'l',remoteCertificateId:'r'}],...[["l","AA"],["r","BB"]].map(([id,x])=>[id,{type:'certificate',fingerprintAlgorithm:'sha-256',fingerprint:Array(32).fill(x).join(':')}])]),connectionState:'connected',signalingState:'stable',localDescription:{sdp:'a=fingerprint:sha-256 '+Array(32).fill('AA').join(':')},remoteDescription:{sdp:'a=fingerprint:sha-256 '+Array(32).fill('BB').join(':')}}};c.callSecurity={snapshot:callVerificationSnapshot(c.pc,c.callId),symbols:['🐱','🌙','🚀','⭐']};state.call=c;c.securityProof={call:c,code:c.callSecurity};return {_fsVerification:c.securityProof}};document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(el)actions(el.dataset.action,el).catch(e=>calls.push(['error',e.message]))});}''')
++ page.evaluate('''()=>{const localStorage={};const $=s=>document.querySelector(s),app=$('#app'),modal=$('#modal'),self={id:'self',name:'Ben',nick:'ben',status:'online'},peer={id:'peer',name:'İpek',nick:'ipek',status:'busy'},third={id:'third',name:'Can',status:'offline'},direct={id:'d',kind:'direct',members:[self,peer]},group={id:'g',title:'Grup',kind:'group',members:[self,peer,third]};const state={user:self,token:'test',page:'home',settings:{messageAlerts:true},rooms:[direct,group],room:direct,selected:new Set()};let calls=[],locked=false;const localState={preferences:{archived:['g']}};const isLocked=()=>locked,escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),avatar=m=>'<span>'+escape(m?.name||'?')+'</span>',name=r=>r.title||r.members.filter(m=>m.id!==self.id).map(m=>m.name).join(', '),icon=()=>'',row=(a,i,t,sub='')=>`<button data-action="${a}">${escape(t)} ${escape(sub)}</button>`,notice=(...a)=>calls.push(['notice',...a]),field=(id)=>`<input id="${id}">`;function dialog(t,h){modal.innerHTML=h;modal.showModal()}function shell(t,h){app.innerHTML=h}function discardVoice(){}function selectedVoice(){return 'normal'}function voiceLabel(){return 'Normal'}function ringtoneLabel(){return 'Zil'}const callRingtones={selected:()=>'',muted:()=>false};async function api(...a){calls.push(['api',...a]);if(a[0]==='/contacts')return [peer,third,{id:'deleted',name:'Silinen Kişi',deleted:true}];if(a[0]==='/saved')return [{id:'saved1',room:'g',payload:{type:'text',text:'Kayıtlı deneme'}},{id:'private',room:'unknown',payload:{type:'text',text:'Kayıtlı gizli'}},{id:'once',room:'g',payload:{type:'file',name:'Kayıtlı fotoğraf',viewOnce:true}}];return []}async function homeList(){calls.push(['homeList'])}function home(){state.page='home'}async function openRoom(id){calls.push(['openRoom',id]);modal.close();state.room=state.rooms.find(r=>r.id===id);state.page='chat'}async function patchSettings(s){Object.assign(state.settings,s)}function showCall(){calls.push(['showCall'])}function renderCallSecurity(){}async function endCall(){const id=state.call.room.id;state.call=null;await openRoom(id);app.innerHTML='<textarea id="message-text"></textarea>'}function syncComposer(){}function rememberChat(){}const access={epoch:1,valid:e=>e===1},hiddenMessage=()=>false,decode=async m=>m,persistLocal=async()=>{};\n'''+(root/'themes.js').read_text().replace('export ','')+'\n'+helpers+'\n'+(root/'call-verification.js').read_text().replace('export ','')+'\n'+profile+'\n'+settings+'\n'+search+'\n'+actions+'''\nwindow.run=async(a,el)=>actions(a,el);window.state=state;window.direct=direct;window.group=group;window.calls=calls;window.settings=settings;window.profile=()=>profile(peer);window.locked=v=>locked=v;window.mod=modal;window.workspace=localState;window.callProof=()=>{const c={callId:'a'.repeat(32),securityExpanded:true,pc:{getStats:async()=>new Map([['t',{type:'transport',dtlsState:'connected',localCertificateId:'l',remoteCertificateId:'r'}],...[["l","AA"],["r","BB"]].map(([id,x])=>[id,{type:'certificate',fingerprintAlgorithm:'sha-256',fingerprint:Array(32).fill(x).join(':')}])]),connectionState:'connected',signalingState:'stable',localDescription:{sdp:'a=fingerprint:sha-256 '+Array(32).fill('AA').join(':')},remoteDescription:{sdp:'a=fingerprint:sha-256 '+Array(32).fill('BB').join(':')}}};c.callSecurity={snapshot:callVerificationSnapshot(c.pc,c.callId),symbols:['🐱','🌙','🚀','⭐']};state.call=c;c.securityProof={call:c,code:c.callSecurity};return {_fsVerification:c.securityProof}};document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(el)actions(el.dataset.action,el).catch(e=>calls.push(['error',e.message]))});}''')
+  page.evaluate('settings()');assert 'Mesaj bildirimleri açık' in page.locator('#app').inner_text();page.evaluate('state.settings.messageAlerts=false;settings()');assert 'Mesaj bildirimleri kapalı' in page.locator('#app').inner_text();print('PASS notification settings accurately reflect both states')
+  page.evaluate('profile()');assert page.locator('#app [data-action="status"]').count()==0;print('PASS peer status is not a control for changing own status')
+  page.evaluate('state.room=group;run("peer-profile",{})');assert page.locator('#modal .contact').count()==3;assert '3 grup üyesi' in page.locator('#modal').inner_text();assert page.locator('#modal [data-action="block-peer"]').count()==0;page.evaluate('mod.close()');print('PASS group info lists members rather than wrong individual profile')
+@@ -24,7 +24,13 @@
+   page.set_viewport_size({'width':w,'height':h});assert page.evaluate('''()=>{const r=document.querySelector('#modal').getBoundingClientRect();return [...document.querySelectorAll('.home-search-form,.home-search-filters,.home-search-filters button')].every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1})}''');print(f'PASS search layout {w}x{h}')
+  page.evaluate('mod.close()');page.set_viewport_size({'width':390,'height':844})
+  page.evaluate('run("restore-contact",{dataset:{id:"peer"}})');page.evaluate('run("purge-contact",{dataset:{id:"peer"}})');assert page.evaluate('calls.filter(c=>c[0]==="homeList").length')==2;print('PASS contact restore and purge refresh the current list')
+- page.evaluate('state.page="settings";settings();run("light",{})');assert page.evaluate('state.page')=='settings';assert page.evaluate('state.settings.theme')=='light';assert page.locator('#app [data-action=theme]').inner_text().strip()=='Tema Açık';print('PASS theme change preserves settings route')
++ page.evaluate('state.page="settings";settings();run("light",{})');assert page.evaluate('state.page')=='settings';assert page.evaluate('state.settings.theme')=='light';assert page.locator('#app [data-action=theme]').inner_text().strip()=='Tema İnci';print('PASS theme change preserves settings route')
++ for theme,label in [('dark','Gece'),('light','İnci'),('ocean','Okyanus'),('forest','Zümrüt'),('sand','Kumtaşı'),('rose','Gül Kurusu')]:
++  page.evaluate('run("theme",{})');assert page.locator('#modal [data-action="select-theme"]').count()==6
++  page.locator('#modal [data-theme="'+theme+'"]').click();page.wait_for_function('(t)=>state.settings.theme===t&&!mod.open',arg=theme)
++  assert page.evaluate('state.page')=='settings';assert page.locator('#app [data-action=theme]').inner_text().strip()=='Tema '+label
++  print('PASS selected theme persists, closes picker and refreshes settings',theme)
++
+  page.evaluate('window.proof=callProof();state.page="call";run("verify-call",proof)');assert page.evaluate('state.call.verified');page.evaluate('window.proof=callProof();callProof()');assert page.evaluate('run("verify-call",proof).then(()=>false,e=>e.message.includes("Görüşme değişti"))');assert not page.evaluate('!!state.call.verified');print('PASS verification applies only to original live call')
+  page.evaluate('window.proof=callProof();state.call.pc.localDescription.sdp="new"');assert page.evaluate('run("verify-call",proof).then(()=>false,e=>true)');print('PASS renegotiated call rejects stale verification')
+  page.evaluate('window.proof=callProof();state.call.pc.getStats=async()=>new Map()');assert page.evaluate('run("verify-call",proof).then(()=>false,e=>true)');assert not page.evaluate('!!state.call.verified');print('PASS missing live transport cannot confirm')
+--- /dev/null
++++ b/tests/reference-flow.test.mjs
+@@ -0,0 +1,21 @@
++import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {Window} from 'happy-dom';
++const source=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
++test('emoji paging preserves exact glyphs without rescanning catalog; changed queries invalidate',()=>{
++ const w=new Window();w.document.body.innerHTML='<div id="panel"></div>';
++ const picker=source.slice(source.indexOf('function emojiPicker(panel=null)'),source.indexOf('const liveLocations = new Map();'));
++ const rows=Array.from({length:3000},(_,i)=>({emoji:'emoji'+i}));let inspected=0;
++ const run=new Function('window','state','messageIndex','emojiItems','emojiMatches','emojiCategory','escape','dialog','$',picker+';emojiPicker(window.document.querySelector("#panel"));');
++ run(w,{},null,rows,(e,q)=>{inspected++;return !q||e===q;},()=> 'Yüzler',String,()=>{},s=>w.document.querySelector(s));
++ const q=s=>w.document.querySelector(s);assert.equal(q('#emoji-list').children.length,72);assert.equal(inspected,3000);
++ for(let i=0;i<20;i++)q('#emoji-more').click();assert.equal(inspected,3000);assert.equal(q('#emoji-list').children.length,1512);assert.equal(q('#emoji-list').lastElementChild.dataset.emoji,'emoji1511');
++ q('#emoji-search').value='emoji2456';q('#emoji-search').dispatchEvent(new w.Event('input'));assert.equal(inspected,6000);assert.equal(q('#emoji-list').firstElementChild.dataset.emoji,'emoji2456');
++ q('[data-category="Kalpler"]').click();assert.equal(q('#emoji-list button'),null);q('[data-category="Tümü"]').click();assert.equal(q('#emoji-list button').dataset.emoji,'emoji2456');w.happyDOM.abort();
++});
++test('six theme actions save and refresh settings without changing route',async()=>{
++ const body=source.slice(source.indexOf('    case "select-theme":'),source.indexOf('    case "dark":',source.indexOf('    case "select-theme":')));
++ for(const theme of ['dark','light','ocean','forest','sand','rose']){
++  const state={page:'settings',settings:{}},modal={open:true,close(){this.open=false;}};let rendered=0;
++  const run=new Function('state','modal','patchSettings','settings','notice','el','return (async()=>{switch("select-theme"){'+body+'}})()');
++  await run(state,modal,async p=>Object.assign(state.settings,p),()=>rendered++,()=>{},{dataset:{theme}});assert.equal(state.page,'settings');assert.equal(state.settings.theme,theme);assert.equal(rendered,1);assert.equal(modal.open,false);
++ }
++});
+--- a/FS-FINAL-SHA256.txt
++++ b/FS-FINAL-SHA256.txt
+@@ -193,6 +193,7 @@
+ dc5c4f25ca4db9927ea7d084f7b3df9a35cd0e53944cbde44f37afefe3e9341b  tests/ratchet-rotation-http.mjs
+ daf3e15f3dac9fb08a5eea34f6f057a264950321548df9c874cf2b3d782cdd1d  tests/reaction-gestures.test.mjs
+ 5842711acb3071020b7f398154d44425e3d943ddbf285b8e0013369c5951a985  tests/realtime-emoji.test.mjs
++44350b15ad88c65b970c89fc5e1105ed6f6da653351250bda0e7d7048a82832c  tests/reference-flow.test.mjs
+ eea41e914665b0cdedd845a7a64e613b6bccf3e55f1c43d552c6fea49bb95977  tests/refresh-batch.test.mjs
+ 507dbcc262d91b0fb45cb1d8a488816c468a96e48b8d4fb65e6dde46e75d66ad  tests/regressions.test.mjs
+ a29b518fff4eabd9c712fa6479a49cb4afc4a12f963579c6e3191c32fa1b2dc8  tests/reinstall-lock.test.mjs
+@@ -255,7 +256,7 @@
+ a721decd2dfac21ac8bcef588c3e1f6434c6dc875369552489eb51a5146efed3  tests/test_madde09_layout_browser.py
+ 7e0db9bd7b1f8fd141ac675d8753415912bdf6b274e3fc1a4a871aa041a5bab1  tests/test_madde10_call_screen_browser.py
+ 5bf78c41b5c10944b17791e682e14bd4380f0bcb83771bb70b5e6a3368b34c11  tests/test_madde12_browser.py
+-5eefebdd8d9918ff0784b59bf820900d265d5e71ea8fe473c0c415fda4e58f0c  tests/test_madde13_ui_browser.py
++ecf6f3c05a32664e80236719d36b8b54f6c8e6a03fb3e018aa18a40f774ca508  tests/test_madde13_ui_browser.py
+ 316c41f527cc86d020ea5723a3bbd8be317856364c809822b596f7671a681932  tests/test_madde15_pip_browser.py
+ e7fd7fa63fa29c894c3f3f03831f88e998100ae0699b0f78f8d5e4ab76c0d4e1  tests/test_madde15_security.py
+ 1770d02a9f8884a0356d2f6ed6bbd18edbc59216638d2e4ff3886a61e622532c  tests/test_madde16_audio_route_browser.py
+@@ -350,7 +351,7 @@
+ cec9fefe444daa21b675ac86565b616da09ef177e87a2e77a9798bc843a1d11c  web/album-download.js
+ 722cf50e13e9e5675c3781bd0b7ca50322d3aef065eeb55d6a48b5f57fb3b47b  web/album-viewer.js
+ 7ec17fcc9f65d2c0ab04fb1d5f001c8971f7e693b3d65a237111d14996620b42  web/app-performance.js
+-4da70c19c7ace2f728ccd323b7baacb06d47d4156b0a0409383db468851e9dbd  web/app.js
++3de8d763610065641bd5a35e84f743b4f64697b077878aa898053919356c3171  web/app.js
+ c6485b5650e737d0003456a7a26ff1be9c8092cb7b663330dfceddc9a92e2001  web/attachment-menu.js
+ 4c621d89228b244dca9e006b73a3ab65d104aa3acf78437fd8ba969a969b6181  web/calculator-ui.js
+ c9208689c7f9e9166cd6ee3a282e34a940dd9f788ad62e44405e8f21a951a7c7  web/calculator-window.html

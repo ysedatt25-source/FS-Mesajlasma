@@ -10,6 +10,9 @@ commands:
             set -euo pipefail
             printf '%s  %s\n' 6f00c330c1587df14165b33236ee399f5eee9a61a7c01c293178465dbc72e3ac /tmp/fs-repository/FS-Native16-Verified-Source.zip | sha256sum -c -
             unzip -oq /tmp/fs-repository/FS-Native16-Verified-Source.zip -d .
+            printf '%s  %s\n' b08e19ad15cafc993b27ce5466ce10664da561add2a607ada3bd296579449bb8 /tmp/fs-repository/Native16-flow.patch | sha256sum -c -
+            git apply --check /tmp/fs-repository/Native16-flow.patch
+            git apply /tmp/fs-repository/Native16-flow.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4

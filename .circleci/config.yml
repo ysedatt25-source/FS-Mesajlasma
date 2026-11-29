@@ -25,6 +25,18 @@ commands:
             printf '%s  %s\n' bfbc55e610942b0c2b21971fe983e8e635616547f5131ad3eb499c1d1d33978f /tmp/fs-repository/Native18-signing-baseline.patch | sha256sum -c -
             git apply --check /tmp/fs-repository/Native18-signing-baseline.patch
             git apply /tmp/fs-repository/Native18-signing-baseline.patch
+            printf '%s  %s\n' af1df905fd751c1102ef7edd0499301d8d035e75d3f72a1746d803786bd8fe09 /tmp/fs-repository/Native19-reference-fixes.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native19-reference-fixes.patch.gz > /tmp/native19-reference-fixes.patch
+            git apply --check /tmp/native19-reference-fixes.patch
+            git apply /tmp/native19-reference-fixes.patch
+            printf '%s  %s\n' 185f009531b626f1c30538f5661c8a8bca25494b80122b4417ef3d6cd10b8b4a /tmp/fs-repository/Native19-reference49-completion.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native19-reference49-completion.patch.gz > /tmp/native19-reference49-completion.patch
+            git apply --check /tmp/native19-reference49-completion.patch
+            git apply /tmp/native19-reference49-completion.patch
+            printf '%s  %s\n' fde6abdd7bce94dca78574fdfae81b69068063d445c6776d583d34f0eee1350e /tmp/fs-repository/Native19-ci-ui-fixes.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native19-ci-ui-fixes.patch.gz > /tmp/native19-ci-ui-fixes.patch
+            git apply --check /tmp/native19-ci-ui-fixes.patch
+            git apply /tmp/native19-ci-ui-fixes.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4
@@ -108,7 +120,7 @@ jobs:
       - persist_to_workspace:
           root: .
           paths:
-            - build/ci/FS-Mesajlasma-34.32-native18-push-unsigned.apk
+            - build/ci/FS-Mesajlasma-34.32-native19-push-unsigned.apk
             - build/ci/SHA256SUMS.txt
             - build/ci/build-source.json
             - build/push-metadata/build-info.json

@@ -18,7 +18,7 @@ commands:
             gzip -dc /tmp/fs-repository/Pending-Emoji-Center.patch.gz > /tmp/emoji-center.patch
             git apply --check /tmp/emoji-center.patch
             git apply /tmp/emoji-center.patch
-            printf '%s  %s\n' 50c48addabf5188dfd557366eb11f1ea62f83295d250fd81ff6afa24742f7a50 /tmp/fs-repository/Native17-media.patch.gz | sha256sum -c -
+            printf '%s  %s\n' 5253d85254a5d12f80168febb84e7cc7befde73b26e51be596802b5a78b51866 /tmp/fs-repository/Native17-media.patch.gz | sha256sum -c -
             gzip -dc /tmp/fs-repository/Native17-media.patch.gz > /tmp/native17-media.patch
             git apply --check /tmp/native17-media.patch
             git apply /tmp/native17-media.patch

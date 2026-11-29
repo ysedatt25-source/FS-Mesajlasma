@@ -31,6 +31,8 @@ Removed the obsolete particle/choreography engine and competing emoji replay rul
 - Build metadata/source identity unit tests: 23 passed.
 - Broad local run initially recorded 95/110 passing groups; stale UI assertions were fixed and rerun, without deleting those tests. Three WebRTC connection suites cannot gather ICE candidates in the local restricted network. Java compiler groups cannot run because this local image has only a JRE. CircleCI must run every mandatory group using its full Android/JDK/browser environment before build/signing.
 
+CircleCI first complete run: 117/118 groups passed. The remaining admin query-budget test also counted periodic background queries on its shared SQLite connection. The counter is now scoped to the full authenticated HTTP request using a ContextVar, preserving the <=10 SELECT budget, exact response comparison and unauthorized-access assertion. A deterministic 12-query background probe verifies that unrelated work cannot inflate the request count. No test or threshold is disabled.
+
 ## Release boundaries
 
 Version code 17; com.fs.mesajlasma and gm-release preserved. Signer compares the previous actual Native16 APK and the fixed certificate SHA256 before exposing a new APK. No live data migration, signing-key creation, SMTP change, admin credential change or provider storage deletion is performed by this UI release. Live service health still advertises stories-v1, view-once-v1 and durable media support. Physical Android, two-phone/provider, permission and codec acceptance remains to be performed on devices.

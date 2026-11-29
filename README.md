@@ -1,28 +1,11 @@
-# FS Mesajlaşma
+# FS Mesajlaşma — Native17 media candidate
 
-Android paket kimliği: `com.fs.mesajlasma`. Kalıcı APK imzası korunur; yeni imzalama anahtarı üretilmez.
+Android package: com.fs.mesajlasma. Version name 34.32, version code 17. Existing permanent gm-release certificate retained. No new signing key is created.
 
-## Güncel aday: 34.32 Native16
+This candidate integrates the centered emoji correction, the 84 media/story reference items, seven-choice attachment layout and 50 voice/music items. See NATIVE17-MEDIA.md for implementation mapping, actual tests and platform limits.
 
-Üç referans videonun 151 maddelik dökümü ve iki ek görüntülü arama talebi tek geliştirme adayında birleştirildi. **Native16 nihai APK henüz yayımlanmadı.** Tam CircleCI regresyonu, Android derlemesi ve aynı sertifikayla imzalama kapıları geçmeden sürüm tamamlanmış sayılmaz.
+CI reconstructs the complete source automatically from FS-Native16-Verified-Source.zip, Native16-reference-ui.patch.gz, Pending-Emoji-Center.patch.gz and Native17-media.patch.gz in that order. All inputs and the resulting FS-FINAL-SHA256.txt are verified. Large emoji assets are restored from pinned release archives. Do not build the base ZIP alone.
 
-- [153 maddelik kabul listesi](REFERENCE-CHECKLIST-153.md)
-- [Toplu değişiklikler, gerçek test kanıtı ve sınırlar](NATIVE16-REFERENCE-BATCH.md)
-- [Geliştirme ve inceleme kaydı](https://github.com/ysedatt25-source/FS-Mesajlasma/pull/5)
-- [CircleCI](https://app.circleci.com/pipelines/github/ysedatt25-source/FS-Mesajlasma)
+Full regression is mandatory. Android build depends on every regression group, and main-only release signing uses fs-release-signing. The signer compares the actual previous Native16 APK certificate and package/version upgrade before uploading an APK.
 
-Kaynak, `FS-Native16-Verified-Source.zip` tabanı ve `Native16-reference-ui.patch.gz` birlikte değerlendirilerek elde edilir. ZIP tek başına son değişikliklerin tamamını içermez. CircleCI her iki kaynağın SHA256 değerini denetler, yamayı otomatik uygular ve birleşik tam dosya manifestini doğrular. Bütün testler zorunludur; derleme ve imzalama aynı doğrulanmış kaynak kimliğine bağlıdır.
-
-Yerel son toplu doğrulama: 826/826 JavaScript testi geçti. İlgili gerçek Chromium medya, hikâye, seçim, menü, tepki, görüşme ve profil yakınlaştırma paketleri geçti. Bunlar gerçek iki Android telefon arasında arama kalitesi veya fiziksel kare akıcılığı testi değildir.
-
-## Önceki imzalı cihaz testi adayı
-
-[34.32 Native15 imzalı APK](https://output.circle-artifacts.com/output/job/70e2a823-f229-468f-b98e-cb5df9363259/artifacts/0/signed-device-test-candidate/FS-Mesajlasma-34.32-Native15-imzali.apk)
-
-Kalıcı sertifika SHA256: `9c2daf267765845ed6ffa497d8f592ac23f336c17e54383f9a2fa9bbbaf341b4`.
-
-Native16 imzalayıcısı önceki gerçek APK'yı indirir, sertifikaları ve paket kimliğini karşılaştırır; sürüm kodunun 15'ten 16'ya yükselmesini zorunlu tutar. İmzalama yalnız ana dalda mevcut CircleCI imzalama bağlamıyla yapılır.
-
-## Canlı ortam ve açık doğrulamalar
-
-Bu aday canlı veritabanını, kullanıcı hesaplarını veya mevcut şifreleme anahtarlarını değiştirmez. Canlı yönetici girişi ve bekleyen sunucu geçişi otomatik etkinleştirilmiş değildir. Fiziksel Android, iki cihazlı ses/görüntü, Bluetooth ve arka plan doğrulamaları ayrıca raporlanır. Yeni kapak verisi olmayan eski hikâyelerde güvenli kapak/avatara dönüş vardır. Tüm Unicode emojilerinin animasyonlu olduğu veya sağlayıcıların tüm yedeklerinde mutlak silinme sağlandığı iddia edilmez.
+No live database migration or account/crypto-key replacement is included in this interface release. Physical phone acceptance remains required.

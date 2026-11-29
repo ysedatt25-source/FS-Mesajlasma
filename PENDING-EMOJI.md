@@ -1,7 +1,1 @@
-Unpublished emoji changes based on signed Native16 commit 116dd2f1ab5c29bf551bfaa376cca239b98eef7b.
-
-Reconstruct Native16 using the existing base ZIP and Native16-reference-ui.patch.gz, then gzip-decode and apply Pending-Emoji-Center.patch.gz. This extra patch is intentionally NOT wired into CI or main until the user's remaining requests are integrated. No APK or live deployment is requested.
-
-Both local taps and authenticated remote emoji interactions now replay the exact authored artwork at the center of #messages, independent of original message visibility. Replay is 128px, transparent and noninteractive; standalone messages remain 46px. Existing authored mappings were compared with Native15 and are unchanged. Deleted unreachable semantic particle planning and competing CSS (synthetic sways, aura, particle choreography, 46px replay override). Asset cache, abort, replacement, object URL cleanup, reduced motion, relay authorization/rate limits/dedup preserved.
-
-Validation: 45 focused Node tests passed, including visible/offscreen centering, repeated-tap replacement, stale timer isolation, revocation, actual encrypted sender/receiver relay, motion preference and cache lifecycle. JavaScript syntax checks passed. Existing broad DOM suite was attempted but cannot fetch omitted bundled Noto artwork in this scratch reconstruction; it timed out at acknowledged emoji replay. No full CI, Android or physical phone validation claimed. Particle-only tests were replaced with current replay lifecycle tests; security relay tests retained.
+The centered emoji patch is now applied by the Native17 CI reconstruction before Native17-media.patch.gz. Its original checksum is pinned in .circleci/config.yml. No separate emoji release is made.

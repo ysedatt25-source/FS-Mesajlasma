@@ -14,6 +14,14 @@ commands:
             gzip -dc /tmp/fs-repository/Native16-reference-ui.patch.gz > /tmp/native16-reference-ui.patch
             git apply --check /tmp/native16-reference-ui.patch
             git apply /tmp/native16-reference-ui.patch
+            printf '%s  %s\n' 08a000f6816b9ae0024e560e9a957f68e7dcc0dd235df0b6033614e21b3cc2ad /tmp/fs-repository/Pending-Emoji-Center.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Pending-Emoji-Center.patch.gz > /tmp/emoji-center.patch
+            git apply --check /tmp/emoji-center.patch
+            git apply /tmp/emoji-center.patch
+            printf '%s  %s\n' 1945a98bae62fdb1ca740a46dcd93786df1183bd9b7e84532cce3a51e2fe8400 /tmp/fs-repository/Native17-media.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native17-media.patch.gz > /tmp/native17-media.patch
+            git apply --check /tmp/native17-media.patch
+            git apply /tmp/native17-media.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4
@@ -97,7 +105,7 @@ jobs:
       - persist_to_workspace:
           root: .
           paths:
-            - build/ci/FS-Mesajlasma-34.32-native16-push-unsigned.apk
+            - build/ci/FS-Mesajlasma-34.32-native17-push-unsigned.apk
             - build/ci/SHA256SUMS.txt
             - build/ci/build-source.json
             - build/push-metadata/build-info.json

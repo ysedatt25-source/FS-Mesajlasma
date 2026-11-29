@@ -25,6 +25,10 @@ commands:
             printf '%s  %s\n' bfbc55e610942b0c2b21971fe983e8e635616547f5131ad3eb499c1d1d33978f /tmp/fs-repository/Native18-signing-baseline.patch | sha256sum -c -
             git apply --check /tmp/fs-repository/Native18-signing-baseline.patch
             git apply /tmp/fs-repository/Native18-signing-baseline.patch
+            printf '%s  %s\n' af1df905fd751c1102ef7edd0499301d8d035e75d3f72a1746d803786bd8fe09 /tmp/fs-repository/Native19-reference-fixes.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native19-reference-fixes.patch.gz > /tmp/native19-reference-fixes.patch
+            git apply --check /tmp/native19-reference-fixes.patch
+            git apply /tmp/native19-reference-fixes.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4
@@ -108,7 +112,7 @@ jobs:
       - persist_to_workspace:
           root: .
           paths:
-            - build/ci/FS-Mesajlasma-34.32-native18-push-unsigned.apk
+            - build/ci/FS-Mesajlasma-34.32-native19-push-unsigned.apk
             - build/ci/SHA256SUMS.txt
             - build/ci/build-source.json
             - build/push-metadata/build-info.json

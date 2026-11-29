@@ -53,6 +53,10 @@ commands:
             gzip -dc /tmp/fs-repository/Native20-admin-console.patch.gz > /tmp/native20-admin-console.patch
             git apply --check /tmp/native20-admin-console.patch
             git apply /tmp/native20-admin-console.patch
+            printf '%s  %s\n' 821d945baca5a5b1513db2c80901bfebf73ec01d2029bb7d93bde3f5c702cf0c /tmp/fs-repository/Native20-camera-layout-fix.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native20-camera-layout-fix.patch.gz > /tmp/native20-camera-layout-fix.patch
+            git apply --check /tmp/native20-camera-layout-fix.patch
+            git apply /tmp/native20-camera-layout-fix.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4

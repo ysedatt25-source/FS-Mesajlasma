@@ -1,0 +1,9 @@
+# Camera capture and administrator narrow-screen fixes
+
+CI for 72c516b failed only `test_admin_console_browser`: at 280px the search submit inherited `form .primary { width:100%; margin-top:22px }`, overflowing the panel to 324px. Set a scoped intrinsic width and reset the margin. Retain the same mandatory Chromium overflow test at 280/320/412/1280px.
+
+Camera capture: permit WebView access to user-selected content URIs while retaining disabled file access and existing navigation restrictions. Grant the output URI through ClipData as well as EXTRA_OUTPUT. Interpret content-provider open modes using Android ParcelFileDescriptor.parseMode so `rw` never silently truncates an existing photograph. Inspect the output off the UI thread; if a camera returns a separate content URI, preserve its full original bytes in a private staging file before handing it to WebView. Never substitute the camera thumbnail bitmap. Cancelled, empty, interrupted or oversized fallback streams do not expose partial files. Keep native and web validation for genuinely empty files.
+
+Tests actually run locally: administrator Node tests 12 passed; administrator API 2 passed; source-identity tests 14 passed; actual FSFileProvider against file-backed Android API doubles on the JVM passed; CameraCaptureFile JVM tests passed for original bytes, existing output preservation, empty/missing/interrupted/oversized fallback and staging cleanup. The local JVM tests used the Eclipse Java compiler because this workspace has a runtime without javac. CI retains real javac, mandatory native syntax checks and the full Android build. Local Chromium could not launch; no browser success or physical camera success is claimed. Both browser layout and new native cases are mandatory in CI.
+
+No production database, account keys or APK signing key changed. Physical camera confirmation remains required after installation.

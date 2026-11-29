@@ -1,6 +1,6 @@
 # Native20 — yayın bekletiliyor
 
-Kullanıcı talimatı: ek talepler gelmeden ana dala birleştirme, canlı sunucu güncellemesi, APK imzalama veya yayın yapılmayacak.
+Önceki yayın bekletme talimatı, kullanıcının çağrı bildirimlerini de ekleyerek tam yayın yapılmasını isteyen son talimatıyla kaldırıldı. Başarılı tam regresyon/derleme ve mevcut anahtar doğrulaması hâlâ yayın şartıdır. Güncel kapsam NATIVE20-CALL-NOTIFICATIONS.md dosyasındadır.
 
 Kaynak: Native19 / 06b42314b0e0e6aad0c529690e0092d01abc0b6a üzerine Native20-unpublished.patch.gz. CircleCI aynı kaynak zincirini ve güncellenmiş FS-FINAL-SHA256.txt manifestini doğrular. Başarısız hiçbir test devre dışı bırakılmadı.
 

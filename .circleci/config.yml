@@ -41,6 +41,10 @@ commands:
             gzip -dc /tmp/fs-repository/Native20-unpublished.patch.gz > /tmp/native20-unpublished.patch
             git apply --check /tmp/native20-unpublished.patch
             git apply /tmp/native20-unpublished.patch
+            printf '%s  %s\n' aaf58f4df4e96fb267b982010a524ae6cfacc7afa01b87f45893fcf11f6b4bb2 /tmp/fs-repository/Native20-call-notifications.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native20-call-notifications.patch.gz > /tmp/native20-call-notifications.patch
+            git apply --check /tmp/native20-call-notifications.patch
+            git apply /tmp/native20-call-notifications.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4

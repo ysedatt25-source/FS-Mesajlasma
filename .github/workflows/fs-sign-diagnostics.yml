@@ -1,56 +1,59 @@
-name: Verify previous APK and prepare signing pin fix
+name: Verify final Native18 signed APK
 on:
   push:
     branches: [fs-sign-diagnostics]
 permissions:
   contents: read
 jobs:
-  verify-signing-baseline:
+  verify-final-release:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
-      - name: Verify actual previous APK and produce reviewed source patch
+      - name: Wait for mandatory CircleCI gates and verify downloadable signed APK
         run: |
           python -u - <<'PY'
-          import difflib,gzip,hashlib,json,os,pathlib,re,subprocess,urllib.request,zipfile,glob
-          def get(url):return urllib.request.urlopen(url,timeout=60).read()
-          items=json.loads(get('https://circleci.com/api/v2/project/gh/ysedatt25-source/FS-Mesajlasma/121/artifacts'))['items']
+          import hashlib,json,pathlib,re,subprocess,os,time,urllib.request,zipfile
+          def get(url):return urllib.request.urlopen(url,timeout=90).read()
+          wf='b9ddd53a-f7e6-48b6-b6e1-3d7d40a781c8'
+          for attempt in range(28):
+              jobs=json.loads(get('https://circleci.com/api/v2/workflow/'+wf+'/job'))['items']
+              print('CIRCLECI_STATUS='+json.dumps([{k:j.get(k) for k in ['name','status','job_number']} for j in jobs]),flush=True)
+              failed=[j for j in jobs if j['status'] in ['failed','canceled','unauthorized']]
+              if failed:
+                  for j in failed:
+                      detail=json.loads(get('https://circleci.com/api/v1.1/project/github/ysedatt25-source/FS-Mesajlasma/'+str(j['job_number'])))
+                      for step in detail.get('steps',[]):
+                          for a in step.get('actions',[]):
+                              if a.get('failed') and a.get('output_url'):
+                                  print('FAILED_STEP_LOG='+get(a['output_url']).decode()[-16000:],flush=True)
+                  raise RuntimeError('Release CI failed')
+              signed=[j for j in jobs if j['name']=='android-sign' and j['status']=='success']
+              if signed:break
+              time.sleep(40)
+          else:raise RuntimeError('Release CI still running')
+          number=signed[0]['job_number']
+          items=json.loads(get('https://circleci.com/api/v2/project/gh/ysedatt25-source/FS-Mesajlasma/'+str(number)+'/artifacts'))['items']
           urls={pathlib.PurePosixPath(x['path']).name:x['url'] for x in items}
-          apk=pathlib.Path('previous.apk')
-          urllib.request.urlretrieve(urls['FS-Mesajlasma-34.32-Native16-imzali.apk'],apk)
+          name='FS-Mesajlasma-34.32-Native18-imzali.apk'
+          apk=pathlib.Path('final.apk')
+          with urllib.request.urlopen(urls[name],timeout=120) as r,apk.open('wb') as f:
+              assert r.status==200
+              while chunk:=r.read(1024*1024):f.write(chunk)
           actual=hashlib.file_digest(apk.open('rb'),'sha256').hexdigest()
-          published=get(urls['SHA256SUMS.txt']).decode().split()[0]
-          assert actual==published
+          sums=get(urls['SHA256SUMS.txt']).decode()
+          assert any(line.split()[0]==actual and name in line for line in sums.splitlines()),sums
           sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','/usr/local/lib/android/sdk')))
-          signers=sorted(sdk.glob('build-tools/*/apksigner'))
-          assert signers,'Android apksigner missing'
-          cert=subprocess.check_output([str(signers[-1]),'verify','--verbose','--print-certs',str(apk)],text=True)
-          print('CERTIFICATE_OUTPUT='+cert,flush=True)
-          fingerprint=re.search(r'certificate SHA-256 digest: ([a-fA-F0-9]+)',cert)[1]
+          signer=sorted(sdk.glob('build-tools/*/apksigner'))[-1]
+          cert=subprocess.check_output([str(signer),'verify','--verbose','--print-certs',str(apk)],text=True)
+          fingerprint=re.search(r'certificate SHA-256 digest: ([a-fA-F0-9]+)',cert)[1].lower()
           assert fingerprint=='9c2daf267765845ed6ffa497d8f592ac23f336c17e54383f9a2fa9bbbaf341b4'
-          print('VERIFIED_PREVIOUS_APK_SHA256='+actual,flush=True)
-          print('VERIFIED_PREVIOUS_CERT_SHA256='+fingerprint,flush=True)
-          subprocess.run(['git','clone','--depth','1','https://github.com/ysedatt25-source/FS-Mesajlasma.git','repo'],check=True)
-          repo=pathlib.Path('repo');assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo,text=True).strip()=='68b5d147ce0d841e693dfe3fc70c1a41be1bc149'
-          src=pathlib.Path('source');src.mkdir()
-          base=repo/'FS-Native16-Verified-Source.zip'
-          assert hashlib.sha256(base.read_bytes()).hexdigest()=='6f00c330c1587df14165b33236ee399f5eee9a61a7c01c293178465dbc72e3ac'
-          zipfile.ZipFile(base).extractall(src)
-          for name in ['Native16-reference-ui.patch.gz','Pending-Emoji-Center.patch.gz','Native18-media.patch.gz']:
-              patch=gzip.decompress((repo/name).read_bytes());subprocess.run(['git','apply','--check','-'],input=patch,cwd=src,check=True);subprocess.run(['git','apply','-'],input=patch,cwd=src,check=True)
-          sign=src/'tools/sign_push_ci.sh';before=sign.read_text()
-          old='78d476647292eb8f736312513c43673382f1ffa9337fcbffe1fbd1582db526aa'
-          assert old in before
-          after=before.replace(old,actual)
-          manifest=src/'FS-FINAL-SHA256.txt';m0=manifest.read_text()
-          oldline=hashlib.sha256(before.encode()).hexdigest()+'  tools/sign_push_ci.sh'
-          newline=hashlib.sha256(after.encode()).hexdigest()+'  tools/sign_push_ci.sh'
-          assert oldline in m0
-          m1=m0.replace(oldline,newline)
-          patch=''.join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),fromfile='a/tools/sign_push_ci.sh',tofile='b/tools/sign_push_ci.sh'))+''.join(difflib.unified_diff(m0.splitlines(True),m1.splitlines(True),fromfile='a/FS-FINAL-SHA256.txt',tofile='b/FS-FINAL-SHA256.txt'))
-          subprocess.run(['git','apply','--check','-'],input=patch.encode(),cwd=src,check=True)
-          print('SIGNING_FIX_PATCH_JSON='+json.dumps(patch),flush=True)
-          print('SIGNING_FIX_PATCH_SHA256='+hashlib.sha256(patch.encode()).hexdigest(),flush=True)
-          print('FIXED_SOURCE_MANIFEST_SHA256='+hashlib.sha256(m1.encode()).hexdigest(),flush=True)
+          aapt=sorted(sdk.glob('build-tools/*/aapt'))[-1]
+          badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True).splitlines()[0]
+          assert "name='com.fs.mesajlasma'" in badging and "versionCode='18'" in badging,badging
+          with zipfile.ZipFile(apk) as z:
+              assert z.testzip() is None
+              infos=[n for n in z.namelist() if n.endswith('build-info.json')]
+              for n in infos:print('APK_BUILD_INFO='+z.read(n).decode(),flush=True)
+          print('VERIFIED_RELEASE='+json.dumps({'apk_url':urls[name],'bytes':apk.stat().st_size,'sha256':actual,'certificate_sha256':fingerprint,'badging':badging,'workflow':wf,'job_number':number,'artifacts':urls}),flush=True)
           
           PY

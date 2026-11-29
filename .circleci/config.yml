@@ -33,6 +33,10 @@ commands:
             gzip -dc /tmp/fs-repository/Native19-reference49-completion.patch.gz > /tmp/native19-reference49-completion.patch
             git apply --check /tmp/native19-reference49-completion.patch
             git apply /tmp/native19-reference49-completion.patch
+            printf '%s  %s\n' fde6abdd7bce94dca78574fdfae81b69068063d445c6776d583d34f0eee1350e /tmp/fs-repository/Native19-ci-ui-fixes.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native19-ci-ui-fixes.patch.gz > /tmp/native19-ci-ui-fixes.patch
+            git apply --check /tmp/native19-ci-ui-fixes.patch
+            git apply /tmp/native19-ci-ui-fixes.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4

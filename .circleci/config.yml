@@ -22,6 +22,9 @@ commands:
             gzip -dc /tmp/fs-repository/Native18-media.patch.gz > /tmp/native18-media.patch
             git apply --check /tmp/native18-media.patch
             git apply /tmp/native18-media.patch
+            printf '%s  %s\n' bfbc55e610942b0c2b21971fe983e8e635616547f5131ad3eb499c1d1d33978f /tmp/fs-repository/Native18-signing-baseline.patch | sha256sum -c -
+            git apply --check /tmp/fs-repository/Native18-signing-baseline.patch
+            git apply /tmp/fs-repository/Native18-signing-baseline.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4

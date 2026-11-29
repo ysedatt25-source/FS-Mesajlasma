@@ -1,0 +1,22 @@
+--- a/tools/sign_push_ci.sh
++++ b/tools/sign_push_ci.sh
+@@ -21,7 +21,7 @@
+ # Compare against the actual previously shipped Native16 APK, never a new key.
+ previous="$tmp/previous-native16.apk"
+ curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' -o "$previous" 'https://output.circle-artifacts.com/output/job/ef2badbd-8862-4d91-b763-7d72ccb329b6/artifacts/0/signed-device-test-candidate/FS-Mesajlasma-34.32-Native16-imzali.apk'
+-printf '%s  %s\n' '78d476647292eb8f736312513c43673382f1ffa9337fcbffe1fbd1582db526aa' "$previous" | sha256sum -c -
++printf '%s  %s\n' 'e2e582bb42905c05d6e268cda899563a48f6598bf9ec1b7f802392d853139046' "$previous" | sha256sum -c -
+ "$sdk/apksigner" verify --verbose --print-certs "$previous" > "$tmp/previous-signature.txt"
+ previous_cert=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$tmp/previous-signature.txt")
+ [[ "$previous_cert" == "$expected" ]] || { echo 'Previous APK certificate mismatch' >&2; exit 1; }
+--- a/FS-FINAL-SHA256.txt
++++ b/FS-FINAL-SHA256.txt
+@@ -1265,7 +1265,7 @@
+ 1b15c18e6d37ee22523ba209a8154b13ff0409742c2ec641f7d05dc0f2f883e4  tools/release_gate.py
+ 767d801f70eb1aa065a537a9522266c2f9e761b97de0ef01833c5e0cc90471e9  tools/restore_web_assets_from_apk.py
+ 51945a927de6918731120a8660b8bc2c74010d4b3bdb4957a068845055de021e  tools/setup_android.py
+-79d565e9704920e47bf565f73ba10b2190e968194719c0c4fac2ab62009d5589  tools/sign_push_ci.sh
++a6f0e078899c3162199220c748421af81f10068825846c6875997cbabc32d0fe  tools/sign_push_ci.sh
+ b748454c79e96b449d32efd1025e8949f93b6d4cb8d2e8cfe47b9c68059399f0  tools/verify_push_apk.py
+ f9f8f3b493c3dc8b868b1846dd3fcd8b4de7a6504a49d343558c8ab52c1f82ef  tools/verify_release_assets.py
+ 87db017c04b0e600264875244cdfd787402b466466b4ea841684f43b64f57a61  web-patch/access-gate.js

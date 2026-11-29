@@ -25,7 +25,8 @@ jobs:
           signers=sorted(sdk.glob('build-tools/*/apksigner'))
           assert signers,'Android apksigner missing'
           cert=subprocess.check_output([str(signers[-1]),'verify','--verbose','--print-certs',str(apk)],text=True)
-          fingerprint=re.search(r'Signer #1 certificate SHA-256 digest: ([a-f0-9]+)',cert)[1]
+          print('CERTIFICATE_OUTPUT='+cert,flush=True)
+          fingerprint=re.search(r'certificate SHA-256 digest: ([a-fA-F0-9]+)',cert)[1]
           assert fingerprint=='9c2daf267765845ed6ffa497d8f592ac23f336c17e54383f9a2fa9bbbaf341b4'
           print('VERIFIED_PREVIOUS_APK_SHA256='+actual,flush=True)
           print('VERIFIED_PREVIOUS_CERT_SHA256='+fingerprint,flush=True)

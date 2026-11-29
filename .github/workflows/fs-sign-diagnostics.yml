@@ -1,25 +1,55 @@
-name: Read FS signing diagnostics
+name: Verify previous APK and prepare signing pin fix
 on:
   push:
     branches: [fs-sign-diagnostics]
 permissions:
   contents: read
 jobs:
-  read-signing-log:
+  verify-signing-baseline:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Read existing public CircleCI failure
+      - name: Verify actual previous APK and produce reviewed source patch
         run: |
           python -u - <<'PY'
-          import json,urllib.request
-          url='https://circleci.com/api/v1.1/project/github/ysedatt25-source/FS-Mesajlasma/133'
-          r=json.load(urllib.request.urlopen(url,timeout=30))
-          for s in r.get('steps',[]):
-              for a in s.get('actions',[]):
-                  print(a.get('name'),a.get('status'),flush=True)
-                  if a.get('status')=='failed' and a.get('output_url'):
-                      data=json.load(urllib.request.urlopen(a['output_url'],timeout=30))
-                      out=''.join(x.get('message','') for x in data)
-                      print(out[-14000:],flush=True)
+          import difflib,gzip,hashlib,json,os,pathlib,re,subprocess,urllib.request,zipfile,glob
+          def get(url):return urllib.request.urlopen(url,timeout=60).read()
+          items=json.loads(get('https://circleci.com/api/v2/project/gh/ysedatt25-source/FS-Mesajlasma/121/artifacts'))['items']
+          urls={pathlib.PurePosixPath(x['path']).name:x['url'] for x in items}
+          apk=pathlib.Path('previous.apk')
+          urllib.request.urlretrieve(urls['FS-Mesajlasma-34.32-Native16-imzali.apk'],apk)
+          actual=hashlib.file_digest(apk.open('rb'),'sha256').hexdigest()
+          published=get(urls['SHA256SUMS.txt']).decode().split()[0]
+          assert actual==published
+          sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','/usr/local/lib/android/sdk')))
+          signers=sorted(sdk.glob('build-tools/*/apksigner'))
+          assert signers,'Android apksigner missing'
+          cert=subprocess.check_output([str(signers[-1]),'verify','--verbose','--print-certs',str(apk)],text=True)
+          fingerprint=re.search(r'Signer #1 certificate SHA-256 digest: ([a-f0-9]+)',cert)[1]
+          assert fingerprint=='9c2daf267765845ed6ffa497d8f592ac23f336c17e54383f9a2fa9bbbaf341b4'
+          print('VERIFIED_PREVIOUS_APK_SHA256='+actual,flush=True)
+          print('VERIFIED_PREVIOUS_CERT_SHA256='+fingerprint,flush=True)
+          subprocess.run(['git','clone','--depth','1','https://github.com/ysedatt25-source/FS-Mesajlasma.git','repo'],check=True)
+          repo=pathlib.Path('repo');assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo,text=True).strip()=='68b5d147ce0d841e693dfe3fc70c1a41be1bc149'
+          src=pathlib.Path('source');src.mkdir()
+          base=repo/'FS-Native16-Verified-Source.zip'
+          assert hashlib.sha256(base.read_bytes()).hexdigest()=='6f00c330c1587df14165b33236ee399f5eee9a61a7c01c293178465dbc72e3ac'
+          zipfile.ZipFile(base).extractall(src)
+          for name in ['Native16-reference-ui.patch.gz','Pending-Emoji-Center.patch.gz','Native18-media.patch.gz']:
+              patch=gzip.decompress((repo/name).read_bytes());subprocess.run(['git','apply','--check','-'],input=patch,cwd=src,check=True);subprocess.run(['git','apply','-'],input=patch,cwd=src,check=True)
+          sign=src/'tools/sign_push_ci.sh';before=sign.read_text()
+          old='78d476647292eb8f736312513c43673382f1ffa9337fcbffe1fbd1582db526aa'
+          assert old in before
+          after=before.replace(old,actual)
+          manifest=src/'FS-FINAL-SHA256.txt';m0=manifest.read_text()
+          oldline=hashlib.sha256(before.encode()).hexdigest()+'  tools/sign_push_ci.sh'
+          newline=hashlib.sha256(after.encode()).hexdigest()+'  tools/sign_push_ci.sh'
+          assert oldline in m0
+          m1=m0.replace(oldline,newline)
+          patch=''.join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),fromfile='a/tools/sign_push_ci.sh',tofile='b/tools/sign_push_ci.sh'))+''.join(difflib.unified_diff(m0.splitlines(True),m1.splitlines(True),fromfile='a/FS-FINAL-SHA256.txt',tofile='b/FS-FINAL-SHA256.txt'))
+          subprocess.run(['git','apply','--check','-'],input=patch.encode(),cwd=src,check=True)
+          print('SIGNING_FIX_PATCH_JSON='+json.dumps(patch),flush=True)
+          print('SIGNING_FIX_PATCH_SHA256='+hashlib.sha256(patch.encode()).hexdigest(),flush=True)
+          print('FIXED_SOURCE_MANIFEST_SHA256='+hashlib.sha256(m1.encode()).hexdigest(),flush=True)
+          
           PY

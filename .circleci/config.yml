@@ -49,6 +49,10 @@ commands:
             gzip -dc /tmp/fs-repository/Native20-final-polish.patch.gz > /tmp/native20-final-polish.patch
             git apply --check /tmp/native20-final-polish.patch
             git apply /tmp/native20-final-polish.patch
+            printf '%s  %s\n' f026188bf2e2eeb2f15d4a9dcbaa8a8ec4a1f1b42f91f7a686b2bdd9db8fe37d /tmp/fs-repository/Native20-admin-console.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native20-admin-console.patch.gz > /tmp/native20-admin-console.patch
+            git apply --check /tmp/native20-admin-console.patch
+            git apply /tmp/native20-admin-console.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4

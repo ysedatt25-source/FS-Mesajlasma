@@ -1,0 +1,25 @@
+name: Read FS signing diagnostics
+on:
+  push:
+    branches: [fs-sign-diagnostics]
+permissions:
+  contents: read
+jobs:
+  read-signing-log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read existing public CircleCI failure
+        run: |
+          python -u - <<'PY'
+          import json,urllib.request
+          url='https://circleci.com/api/v1.1/project/github/ysedatt25-source/FS-Mesajlasma/133'
+          r=json.load(urllib.request.urlopen(url,timeout=30))
+          for s in r.get('steps',[]):
+              for a in s.get('actions',[]):
+                  print(a.get('name'),a.get('status'),flush=True)
+                  if a.get('status')=='failed' and a.get('output_url'):
+                      data=json.load(urllib.request.urlopen(a['output_url'],timeout=30))
+                      out=''.join(x.get('message','') for x in data)
+                      print(out[-14000:],flush=True)
+          PY

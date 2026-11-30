@@ -22,20 +22,26 @@ public final class NativeCallRingService extends Service {
     private Uri sound;
     private long nextRingAttempt;
     private boolean lastPlaying;
+    private String lastPolicy="";
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!CallAlert.visible(NativeCallRingService.this, callId)
                     || SystemClock.elapsedRealtime() >= endAt) {
+                AudioDiagnostics.event(NativeCallRingService.this,"CALL: dismissed or expired; stopping");
                 finishRinging(); return;
             }
-            applySoundPolicy();
+            try{applySoundPolicy();}catch(RuntimeException e){AudioDiagnostics.event(NativeCallRingService.this,"CALL: playback policy error "+e.getClass().getSimpleName());}
             handler.postDelayed(this, 400);
         }
     };
     static boolean offer(Context c, String id, long remaining, NotificationChannel policy, Notification original) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
+        AudioDiagnostics.event(c,"CALL: offer received; importance="+policy.getImportance()+" sound="+(policy.getSound()!=null)+" vibrate="+policy.shouldVibrate());
         if (remaining <= 0 || !nm.areNotificationsEnabled()
-                || policy.getImportance() < NotificationManager.IMPORTANCE_DEFAULT) return false;
+                || policy.getImportance() < NotificationManager.IMPORTANCE_DEFAULT) {
+            AudioDiagnostics.event(c,"CALL: native path unavailable; system notification policy retained");
+            return false;
+        }
         try {
             // Keep the existing user-controlled channel as the ringtone/vibration policy.
             // A distinct, soundless visual channel prevents two simultaneous ringers.
@@ -48,10 +54,20 @@ public final class NativeCallRingService extends Service {
                 display.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
                 nm.createNotificationChannel(display);
             }
-            if (display.getImportance() < NotificationManager.IMPORTANCE_DEFAULT) return true;
+            if (display.getImportance() < NotificationManager.IMPORTANCE_DEFAULT) {
+                AudioDiagnostics.event(c,"CALL: visual channel silenced by Android settings");
+                // Respect the user's visual channel setting, but retain a visible low-priority notice if permitted.
+                if(display.getImportance()!=NotificationManager.IMPORTANCE_NONE) {
+                    nm.notify(ID,Notification.Builder.recoverBuilder(c,original).setChannelId(displayId).build());
+                }
+                return true;
+            }
             // If a user explicitly changes the visual channel to make its own sound,
             // retain the system-only path instead of playing two ringers.
-            if (display.getSound() != null || display.shouldVibrate()) return false;
+            if (display.getSound() != null || display.shouldVibrate()) {
+                AudioDiagnostics.event(c,"CALL: visual channel has user sound/vibration; system fallback");
+                return false;
+            }
             Notification.Builder builder = Notification.Builder.recoverBuilder(c, original)
                     .setChannelId(displayId).setOnlyAlertOnce(true);
             if (Build.VERSION.SDK_INT >= 31)
@@ -63,15 +79,13 @@ public final class NativeCallRingService extends Service {
                     .putExtra("sound", policy.getSound() == null ? "" : policy.getSound().toString())
                     .putExtra("vibrate", policy.shouldVibrate())
                     .putExtra("visual", visual).putExtra("fallback", original);
-            // Post before starting the service; a rejected start falls back to the
-            // original Android ringtone notification, rather than dropping the call.
-            nm.notify(ID, visual);
+            // Single notification owner: startForeground posts the visual call exactly once.
+            // If Android refuses the service start, CallAlert posts the original audible fallback.
             c.startForegroundService(i);
-            Log.i(TAG, "native service requested");
+            AudioDiagnostics.event(c,"CALL: foreground service requested");
             return true;
         } catch (RuntimeException e) {
-            Log.w(TAG, "native service start rejected; system notification fallback: " + e.getClass().getSimpleName());
-            nm.cancel(ID);
+            AudioDiagnostics.event(c,"CALL: foreground service rejected; fallback "+e.getClass().getSimpleName());
             return false;
         }
     }
@@ -88,7 +102,7 @@ public final class NativeCallRingService extends Service {
         try {
             startForeground(ID, visual);
         } catch (RuntimeException e) {
-            Log.w(TAG, "foreground promotion failed: " + e.getClass().getSimpleName());
+            AudioDiagnostics.event(this,"CALL: foreground promotion failed "+e.getClass().getSimpleName());
             Notification fallback = note(i, "fallback");
             if (fallback != null && CallAlert.visible(this, incoming)) {
                 NotificationManager nm = getSystemService(NotificationManager.class);
@@ -102,6 +116,10 @@ public final class NativeCallRingService extends Service {
             return START_NOT_STICKY;
         }
         if (incoming == null || !CallAlert.visible(this, incoming)) {
+            AudioDiagnostics.event(this,"CALL: no longer visible at foreground service start");
+            if(CallAlert.currentId(this).isEmpty()||incoming!=null&&incoming.equals(CallAlert.currentId(this))) {
+                getSystemService(NotificationManager.class).cancel(ID);
+            }
             finishRinging(); return START_NOT_STICKY;
         }
         if (!incoming.equals(callId)) stopAudio();
@@ -113,7 +131,7 @@ public final class NativeCallRingService extends Service {
         sound = uri == null || uri.isEmpty() ? null : Uri.parse(uri);
         ringWanted = sound != null;
         vibrationWanted = i.getBooleanExtra("vibrate", false);
-        Log.i(TAG, "foreground ringing started");
+        AudioDiagnostics.event(this,"CALL: foreground ringing started");
         tick.run();
         return START_NOT_STICKY;
     }
@@ -124,13 +142,15 @@ public final class NativeCallRingService extends Service {
         boolean allowed = nm.areNotificationsEnabled()
                 && nm.getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_ALL;
         int mode = audio.getRingerMode();
-        boolean play = AudioFeedbackPolicy.sound(mode, audio.getStreamVolume(AudioManager.STREAM_RING), allowed, ringWanted);
+        boolean play = AudioFeedbackPolicy.sound(mode, audio.getStreamVolume(AudioManager.STREAM_RING), allowed, ringWanted && !CallRingtones.muted(this));
         boolean buzz = AudioFeedbackPolicy.vibration(mode, allowed, vibrationWanted);
+        String snapshot="mode="+mode+" volume="+audio.getStreamVolume(AudioManager.STREAM_RING)+" allowed="+allowed+" sound="+play+" vibration="+buzz;
+        if(!snapshot.equals(lastPolicy)){lastPolicy=snapshot;AudioDiagnostics.event(this,"CALL: "+snapshot);}
         AudioAttributes attrs = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         if (!play && ringtone != null) { ringtone.stop(); ringtone = null; }
-        if (play && (ringtone == null || !ringtone.isPlaying()) && SystemClock.elapsedRealtime() >= nextRingAttempt) {
+        if (play && (ringtone == null || !safePlaying()) && SystemClock.elapsedRealtime() >= nextRingAttempt) {
             nextRingAttempt = SystemClock.elapsedRealtime() + 1000;
             if (ringtone != null) { ringtone.stop(); ringtone = null; }
             try {
@@ -143,19 +163,19 @@ public final class NativeCallRingService extends Service {
                     ringtone.play();
                 }
             } catch (RuntimeException e) {
-                Log.w(TAG, "ringtone failure: " + e.getClass().getSimpleName());
+                AudioDiagnostics.event(this,"CALL: ringtone failure "+e.getClass().getSimpleName());
                 ringtone = null;
             }
         }
-        boolean playing = ringtone != null && ringtone.isPlaying();
+        boolean playing = safePlaying();
         if (playing != lastPlaying) {
-            Log.i(TAG, playing ? "ringtone playback active" : "ringtone playback stopped");
+            AudioDiagnostics.event(this,playing ? "CALL: ringtone playback active" : "CALL: ringtone playback stopped");
             lastPlaying = playing;
         }
         if (!buzz && vibrating) {
             if (vibrator != null) vibrator.cancel();
             vibrating = false;
-            Log.i(TAG, "vibration cancelled by sound policy");
+            AudioDiagnostics.event(this,"CALL: vibration cancelled by sound policy");
         }
         if (buzz && !vibrating) {
             try {
@@ -168,20 +188,24 @@ public final class NativeCallRingService extends Service {
                                 .setUsage(VibrationAttributes.USAGE_RINGTONE).build());
                     } else vibrator.vibrate(effect, attrs);
                     vibrating = true;
-                    Log.i(TAG, "repeating vibration requested");
+                    AudioDiagnostics.event(this,"CALL: repeating vibration requested");
                 }
             } catch (RuntimeException e) {
-                Log.w(TAG, "vibration failure: " + e.getClass().getSimpleName());
+                AudioDiagnostics.event(this,"CALL: vibration failure "+e.getClass().getSimpleName());
             }
         }
     }
+    private boolean safePlaying() {
+        try{return ringtone!=null&&ringtone.isPlaying();}catch(RuntimeException e){return false;}
+    }
     private void stopAudio() {
-        if (ringtone != null) { ringtone.stop(); ringtone = null; }
-        if (vibrator != null) { vibrator.cancel(); vibrator = null; }
+        if (ringtone != null) { try{ringtone.stop();}catch(RuntimeException ignored){} ringtone = null; }
+        if (vibrator != null) { try{vibrator.cancel();}catch(RuntimeException ignored){} vibrator = null; }
         vibrating = false;
         lastPlaying = false;
         nextRingAttempt = 0;
-        Log.i(TAG, "ringtone and vibration cleanup completed");
+        lastPolicy="";
+        AudioDiagnostics.event(this,"CALL: ringtone and vibration cleanup completed");
     }
     private void finishRinging() {
         handler.removeCallbacks(tick);

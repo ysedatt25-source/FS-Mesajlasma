@@ -24,10 +24,17 @@ replace_once(manifest, "</application>", '''<service android:name=".NativeCallRi
 if service.exists():
     raise SystemExit("Unexpected existing NativeCallRingService")
 service.write_bytes(Path("/tmp/fs-repository/Native23/NativeCallRingService.java").read_bytes())
+# Trace failure boundaries without logging account, token, call ID or caller data.
+push = root / "android/app/src/push/java/com/fs/mesajlasma/FirebasePush.java"
+replace_once(push, '   JSONObject call=result.optJSONObject("ringing");',
+    '   JSONObject call=result.optJSONObject("ringing"); android.util.Log.i("FSCallRing",call==null?"verified call absent":"verified call snapshot received");')
+replace_once(push, '    CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));}',
+    '    boolean posted=CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));android.util.Log.i("FSCallRing",posted?"call alert accepted":"call alert rejected");}')
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service)}
+changed = {str(p):p for p in (alert, manifest, service, push)}
 seen = set()
 out = []
 for line in lines:

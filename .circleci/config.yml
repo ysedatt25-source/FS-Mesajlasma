@@ -65,6 +65,10 @@ commands:
             gzip -dc /tmp/fs-repository/Native20-admin-provision.patch.gz > /tmp/native20-admin-provision.patch
             git apply --check /tmp/native20-admin-provision.patch
             git apply /tmp/native20-admin-provision.patch
+            printf '%s  %s\n' 20e742f62c4497acb4c58b5bf19ff90bf3371133a047dc752b0242cad5d3cb5f /tmp/fs-repository/Native21-presence-media.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native21-presence-media.patch.gz > /tmp/native21-presence-media.patch
+            git apply --check /tmp/native21-presence-media.patch
+            git apply /tmp/native21-presence-media.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4
@@ -148,7 +152,7 @@ jobs:
       - persist_to_workspace:
           root: .
           paths:
-            - build/ci/FS-Mesajlasma-34.32-native20-push-unsigned.apk
+            - build/ci/FS-Mesajlasma-34.32-native21-push-unsigned.apk
             - build/ci/SHA256SUMS.txt
             - build/ci/build-source.json
             - build/push-metadata/build-info.json

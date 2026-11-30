@@ -12,6 +12,9 @@ for name in ("locked_call_policy.py","locked_call_transport.py"):
     if target.exists():raise SystemExit("Unexpected existing "+str(target))
     target.write_bytes((src/name).read_bytes())
     changed.append(target)
+test=root/"tests/test_native28_locked_call_api.py"
+if test.exists():raise SystemExit("Unexpected existing integration test")
+test.write_bytes((src/test.name).read_bytes());changed.append(test)
 s=server.read_text(encoding="utf-8")
 def replace(old,new):
     global s

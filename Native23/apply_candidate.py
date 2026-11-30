@@ -52,7 +52,11 @@ replace_once(alert, "static synchronized void dismiss(Context c){",
 replace_once(alert, "static synchronized void clear(Context c){",
     'static synchronized void clear(Context c){AudioCenter.stopCall(c,currentId(c));AudioDiagnostics.event(c,"CALL: clear requested");')
 # Native26: retain the pure shared policy, but do not install any of the old playback classes.
-replace_once(alert, "CallAlertReceipt.send(c,id,status);", 'CallAlertReceipt.send(c,id,"displayed");')
+alert_source=alert.read_text(encoding="utf-8")
+alert_source,count=re.subn(r'String status="displayed";.*?CallAlertReceipt\.send\(c,id,status\);', 'CallAlertReceipt.send(c,id,"displayed");', alert_source, flags=re.S)
+if count!=1:
+    raise SystemExit("Unexpected old optimistic call receipt block")
+alert.write_text(alert_source,encoding="utf-8")
 java_dir = base / "java/com/fs/mesajlasma"
 policy = java_dir / "AudioFeedbackPolicy.java"
 for target in (policy,):
@@ -79,22 +83,23 @@ activity = java_dir / "MainActivity.java"
 replace_once(activity,
     '@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}',
     '''@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}
-  @JavascriptInterface public void messageSendSound(){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){AudioDiagnostics.event(MainActivity.this,"MESSAGE: bridge invoked");AudioCenter.sent(MainActivity.this);}});}
+  @JavascriptInterface public void messageSendSound(){runOnUiThread(()->{if(resumed&&!isFinishing()&&!isDestroyed()){AudioDiagnostics.event(MainActivity.this,"MESSAGE: bridge invoked");AudioCenter.sent(MainActivity.this);}});}
   @JavascriptInterface public void showAudioDiagnostics(){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())AudioDiagnostics.show(MainActivity.this);});}''')
 app = root / "web/app.js"
-# Only a newly created message (HTTP 201), never a failed request, GET, edit,
-# reaction update endpoint, or duplicate acknowledgement (HTTP 200).
-# Keep the hook inside the API's already validated session boundary.
-old = '  checkRequest();\n  return data;\n}\nasync function keyFor(peer)'
-new = '''  checkRequest();
-  if(response.status===201 && String(options.method||"GET").toUpperCase()==="POST"
-      && /^\\/rooms\\/[^/?]+\\/messages$/.test(path) && !document.hidden && state.page==="chat"){
-    try{window.FSNative?.messageSendSound?.();}catch{}
-  }
-  return data;
+# Route real successful sends, not generic HTTP requests or background queue retries.
+# The existing encrypted send() already validates the session after API completion.
+replace_once(app, "async function send(payload, room = state.room, fixedId = null, options = {}) {",
+    '''const fsSentFeedbackHistory=new Set();
+function fsSentFeedback(id,payload,room,options){
+  if(options.fromQueue||["reaction","vote"].includes(payload.type)||state.page!=="chat"||state.room?.id!==room.id||fsSentFeedbackHistory.has(id))return;
+  fsSentFeedbackHistory.add(id);
+  if(fsSentFeedbackHistory.size>128)fsSentFeedbackHistory.delete(fsSentFeedbackHistory.values().next().value);
+  try{window.FSNative?.messageSendSound?.();}catch{}
 }
-async function keyFor(peer)'''
-replace_once(app, old, new)
+async function send(payload, room = state.room, fixedId = null, options = {}) {''')
+replace_once(app, "assertEpoch(epoch);state.cache.set(id, { ...record, payload });",
+    "assertEpoch(epoch);state.cache.set(id, { ...record, payload });fsSentFeedback(id,payload,room,options);")
+
 # Keep the existing ringtone preferences, and append a user-visible diagnostic entry.
 replace_once(app, "$('#ringtone-form').onsubmit=",
     '''if(typeof window.FSNative?.showAudioDiagnostics==='function'){

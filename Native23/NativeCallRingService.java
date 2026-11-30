@@ -20,6 +20,8 @@ public final class NativeCallRingService extends Service {
     private boolean ringWanted;
     private boolean vibrationWanted;
     private Uri sound;
+    private long nextRingAttempt;
+    private boolean lastPlaying;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!CallAlert.visible(NativeCallRingService.this, callId)
@@ -100,6 +102,7 @@ public final class NativeCallRingService extends Service {
             finishRinging(); return START_NOT_STICKY;
         }
         if (!incoming.equals(callId)) stopAudio();
+        MessageSendFeedback.release();
         handler.removeCallbacks(tick);
         callId = incoming;
         endAt = SystemClock.elapsedRealtime() + Math.max(0, Math.min(60000, i.getLongExtra("remaining", 0)));
@@ -118,14 +121,15 @@ public final class NativeCallRingService extends Service {
         boolean allowed = nm.areNotificationsEnabled()
                 && nm.getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_ALL;
         int mode = audio.getRingerMode();
-        boolean play = allowed && ringWanted && mode == AudioManager.RINGER_MODE_NORMAL
-                && audio.getStreamVolume(AudioManager.STREAM_RING) > 0;
-        boolean buzz = allowed && vibrationWanted && mode != AudioManager.RINGER_MODE_SILENT;
+        boolean play = AudioFeedbackPolicy.sound(mode, audio.getStreamVolume(AudioManager.STREAM_RING), allowed, ringWanted);
+        boolean buzz = AudioFeedbackPolicy.vibration(mode, allowed, vibrationWanted);
         AudioAttributes attrs = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         if (!play && ringtone != null) { ringtone.stop(); ringtone = null; }
-        if (play && ringtone == null) {
+        if (play && (ringtone == null || !ringtone.isPlaying()) && SystemClock.elapsedRealtime() >= nextRingAttempt) {
+            nextRingAttempt = SystemClock.elapsedRealtime() + 1000;
+            if (ringtone != null) { ringtone.stop(); ringtone = null; }
             try {
                 ringtone = RingtoneManager.getRingtone(this, sound);
                 if (ringtone == null) ringtone = RingtoneManager.getRingtone(this,
@@ -139,12 +143,16 @@ public final class NativeCallRingService extends Service {
                 Log.w(TAG, "ringtone failure: " + e.getClass().getSimpleName());
                 ringtone = null;
             }
-        } else if (play && ringtone != null && Build.VERSION.SDK_INT < 28 && !ringtone.isPlaying()) {
-            ringtone.play();
+        }
+        boolean playing = ringtone != null && ringtone.isPlaying();
+        if (playing != lastPlaying) {
+            Log.i(TAG, playing ? "ringtone playback active" : "ringtone playback stopped");
+            lastPlaying = playing;
         }
         if (!buzz && vibrating) {
             if (vibrator != null) vibrator.cancel();
             vibrating = false;
+            Log.i(TAG, "vibration cancelled by sound policy");
         }
         if (buzz && !vibrating) {
             try {
@@ -157,6 +165,7 @@ public final class NativeCallRingService extends Service {
                                 .setUsage(VibrationAttributes.USAGE_RINGTONE).build());
                     } else vibrator.vibrate(effect, attrs);
                     vibrating = true;
+                    Log.i(TAG, "repeating vibration requested");
                 }
             } catch (RuntimeException e) {
                 Log.w(TAG, "vibration failure: " + e.getClass().getSimpleName());
@@ -167,11 +176,17 @@ public final class NativeCallRingService extends Service {
         if (ringtone != null) { ringtone.stop(); ringtone = null; }
         if (vibrator != null) { vibrator.cancel(); vibrator = null; }
         vibrating = false;
+        lastPlaying = false;
+        nextRingAttempt = 0;
+        Log.i(TAG, "ringtone and vibration cleanup completed");
     }
     private void finishRinging() {
         handler.removeCallbacks(tick);
         stopAudio();
-        // CallAlert owns notification cancellation; detaching avoids removing a newer call.
+        // Never remove a newer call's notification or a fallback on promotion failure.
+        if (!callId.isEmpty() && (CallAlert.currentId(this).isEmpty() || callId.equals(CallAlert.currentId(this)))) {
+            getSystemService(NotificationManager.class).cancel(ID);
+        }
         stopForeground(STOP_FOREGROUND_DETACH);
         stopSelf();
     }

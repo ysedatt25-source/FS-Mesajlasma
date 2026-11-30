@@ -43,10 +43,8 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
         ws=await self.client.ws_connect('/api/calls/locked-socket');await ws.send_json({'ticket':d['ticket']});self.assertEqual((await ws.receive_json(timeout=2))['type'],'ready');return ws,d
     async def accept(self,ws):
         await ws.send_json({'type':'accepted','room':'room-id','callId':'call-id'})
-        for _ in range(30):
-            if self.store.connected:return
-            import asyncio;await asyncio.sleep(.01)
-        self.fail('not accepted')
+        self.assertEqual((await ws.receive_json(timeout=2))['type'],'accepted')
+        self.assertIsNotNone(self.store.connected)
     async def test_ticket_checks(self):
         self.assertEqual((await self.ticket(headers={})).status,401)
         self.assertEqual((await self.ticket(headers={'Authorization':'Bearer native-token'})).status,403)
@@ -69,3 +67,6 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
         msg=await ws.receive(timeout=3);self.assertIn(msg.type,(WSMsgType.CLOSE,WSMsgType.CLOSED));self.assertIn('callee',self.store.calls);await ws.close()
     async def test_ticket_cannot_create_general_session(self):
         ws,d=await self.open();self.assertEqual((await self.ticket(headers={'Authorization':'Bearer '+d['ticket'],'X-FS-Push-Binding':'binding'})).status,401);await ws.close()
+    async def test_unregistered_device_ends_active_call(self):
+        ws,_=await self.open();await self.accept(ws);self.store.binding=False
+        msg=await ws.receive(timeout=3);self.assertIn(msg.type,(WSMsgType.CLOSE,WSMsgType.CLOSED));self.assertEqual(self.store.calls,{});await ws.close()

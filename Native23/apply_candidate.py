@@ -85,6 +85,20 @@ replace_once(activity,
     '''@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}
   @JavascriptInterface public void messageSendSound(){runOnUiThread(()->{if(resumed&&!isFinishing()&&!isDestroyed()){AudioDiagnostics.event(MainActivity.this,"MESSAGE: bridge invoked");AudioCenter.sent(MainActivity.this);}});}
   @JavascriptInterface public void showAudioDiagnostics(){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())AudioDiagnostics.show(MainActivity.this);});}''')
+# Remove the separate activity-owned ringtone preview player. Explicit previews use AudioCenter.
+activity_src=activity.read_text(encoding="utf-8")
+activity_src,n=re.subn(r' private MediaPlayer ringtonePreview;\n', '', activity_src)
+if n!=1:raise SystemExit("Unexpected old ringtone preview field")
+activity_src,n=re.subn(r' private final Handler ringtoneHandler=.*?\n private void previewRingtone\(String id\)\{[^\n]*\}\n',
+    ' private void stopRingtonePreview(){AudioCenter.stopPreview();}\n private void previewRingtone(String id){if(!callAudioActive)AudioCenter.preview(this,id);}\n', activity_src, flags=re.S)
+if n!=1 or 'ringtonePreview' in activity_src or 'ringtoneHandler' in activity_src:raise SystemExit("Legacy preview still present")
+activity.write_text(activity_src,encoding="utf-8")
+# Retain the original preview test requirement (loop, 30s, explicit stop), now against its new owner.
+preview_test=root/"tests/call-ringtones.test.mjs"
+replace_once(preview_test,
+    r'assert.match(src,/p\.setLooping\(true\);p\.start\(\);ringtoneHandler\.postDelayed\(stopRingtoneTask,30000\)/);',
+    r'''const center=readFileSync(new URL('../android/app/src/main/java/com/fs/mesajlasma/AudioCenter.java',import.meta.url),'utf8');assert.match(src,/AudioCenter\.preview\(this,id\)/);assert.match(src,/AudioCenter\.stopPreview\(\)/);assert.match(center,/play\(c,uri,PREVIEW,true\)/);assert.match(center,/p\.setLooping\(loop\)/);assert.match(center,/if\(kind==PREVIEW\)MAIN\.postDelayed\(\(\)->\{if\(player==ready&&owner==PREVIEW\)releasePlayer\(\);\},30000\)/);''')
+
 app = root / "web/app.js"
 # Route real successful sends, not generic HTTP requests or background queue retries.
 # The existing encrypted send() already validates the session after API completion.
@@ -255,7 +269,7 @@ replace_once(ringtones,
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones, preview_test)}
 seen = set()
 out = []
 for line in lines:

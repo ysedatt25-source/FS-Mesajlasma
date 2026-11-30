@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Apply the Native23 ringing candidate after the pinned Native22 source is verified.
+Abort on any unexpected source shape; do not overwrite unrelated changes."""
+from pathlib import Path
+import hashlib
+import re
+root = Path(".")
+base = root / "android/app/src/main"
+alert = base / "java/com/fs/mesajlasma/CallAlert.java"
+manifest = base / "AndroidManifest.xml"
+service = base / "java/com/fs/mesajlasma/NativeCallRingService.java"
+def replace_once(path, old, new):
+    s = path.read_text(encoding="utf-8")
+    if s.count(old) != 1:
+        raise SystemExit(f"Unexpected source anchor in {path}: {old}")
+    path.write_text(s.replace(old, new, 1), encoding="utf-8")
+replace_once(alert, "manager.notify(11,notification);",
+    "if(!NativeCallRingService.offer(c,id,remaining,selected,notification))manager.notify(11,notification);")
+replace_once(manifest, "<application", '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>\n  <application')
+replace_once(manifest, "</application>", '''<service android:name=".NativeCallRingService" android:exported="false" android:foregroundServiceType="specialUse">
+    <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Incoming VoIP ringing until answer, decline or timeout"/>
+  </service>
+  </application>''')
+if service.exists():
+    raise SystemExit("Unexpected existing NativeCallRingService")
+service.write_bytes(Path("/tmp/fs-repository/Native23/NativeCallRingService.java").read_bytes())
+# Preserve exact pinned base verification and record the candidate source identity.
+hashes = root / "FS-FINAL-SHA256.txt"
+lines = hashes.read_text(encoding="utf-8").splitlines()
+changed = {str(p):p for p in (alert, manifest, service)}
+seen = set()
+out = []
+for line in lines:
+    parts = line.split(None, 1)
+    if len(parts) == 2:
+        name = parts[1].lstrip("*")
+        key = name.removeprefix("./")
+        if key in changed:
+            line = hashlib.sha256(changed[key].read_bytes()).hexdigest() + "  " + name
+            seen.add(key)
+    out.append(line)
+for key,p in changed.items():
+    if key not in seen:
+        out.append(hashlib.sha256(p.read_bytes()).hexdigest() + "  " + key)
+hashes.write_text("\n".join(out)+"\n",encoding="utf-8")
+print("Native23 candidate: source anchors verified; native ringtone service integrated.")

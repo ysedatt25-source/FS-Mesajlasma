@@ -379,10 +379,33 @@ test_source=test_source[:tstart]+'''test('one persistent audible remote owner su
 });'''+test_source[tend:]
 audio_ui_test.write_text(test_source,encoding="utf-8")
 
+# The camera orientation test executes production attachVideo in a Node VM, not a browser.
+# Supply the actual DOM operations used by the new audio sink and preserve every orientation check.
+presentation_test=root/"tests/call-video-presentation.test.mjs"
+replace_once(presentation_test,
+    'const context=vm.createContext({state:{call:c,page:\'call\'},isLocked:()=>false,$:s=>nodes[s]});',
+    '''const document={
+      createElement:tag=>({tagName:tag.toUpperCase(),paused:true,muted:false,srcObject:null,
+        play(){this.paused=false;return Promise.resolve();},
+        pause(){this.paused=true;},
+        remove(){delete nodes["#"+this.id];},
+        setAttribute(){} }),
+      body:{append(el){nodes["#"+el.id]=el;}}
+    };const context=vm.createContext({state:{call:c,page:'call'},isLocked:()=>false,$:s=>nodes[s],document});''')
+replace_once(presentation_test,
+    'assert.equal(remote.muted,false);c.swapped=true;',
+    'assert.equal(remote.muted,true);const sink=nodes["#fs-call-audio-owner"];assert.equal(sink.muted,false);assert.equal(sink.srcObject,peer);assert.equal(sink.paused,false);c.swapped=true;')
+replace_once(presentation_test,
+    'assert.equal(local.muted,false);c.extras.mode=',
+    'assert.equal(local.muted,true);assert.equal(nodes["#fs-call-audio-owner"],sink);assert.equal(sink.srcObject,peer);c.extras.mode=')
+replace_once(presentation_test,
+    'assert.equal(local.srcObject,stream);});',
+    'assert.equal(local.srcObject,stream);assert.equal(nodes["#fs-call-audio-owner"],sink);assert.equal(sink.srcObject,peer);c.remote=null;vm.runInContext("attachVideo()",context);assert.equal(nodes["#fs-call-audio-owner"],undefined);assert.equal(sink.srcObject,null);assert.equal(sink.paused,true);});')
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones, preview_test, channel_test, audio_ui_test)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones, preview_test, channel_test, audio_ui_test, presentation_test)}
 seen = set()
 out = []
 for line in lines:

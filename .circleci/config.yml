@@ -77,6 +77,10 @@ commands:
             gzip -dc /tmp/fs-repository/Native21-call-camera.patch.gz > /tmp/native21-call-camera.patch
             git apply --check /tmp/native21-call-camera.patch
             git apply /tmp/native21-call-camera.patch
+            printf '%s  %s\n' 4ef68617ae56b1724bd674fed5a337b332768cab2215260360a09e27e0ea6687 /tmp/fs-repository/Native21-effects-callwake.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native21-effects-callwake.patch.gz > /tmp/native21-effects-callwake.patch
+            git apply --check /tmp/native21-effects-callwake.patch
+            git apply /tmp/native21-effects-callwake.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4

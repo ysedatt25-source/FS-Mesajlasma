@@ -39,6 +39,11 @@ replace_once(push,
     '   if(!allowed(this,"available"))return;\n   String prior=CallAlert.currentId(this);',
     '   AudioDiagnostics.event(this,"FCM: call wake/refresh received; priority="+msg.getPriority());\n   if(!allowed(this,"available")){AudioDiagnostics.event(this,"FCM: call unavailable by local setting");return;}\n   String prior=CallAlert.currentId(this);')
 
+# Distinguish server/bridge dismissal from the service timeout. Keep lifecycle state unchanged.
+replace_once(alert, "static synchronized void dismiss(Context c){",
+    'static synchronized void dismiss(Context c){AudioDiagnostics.event(c,"CALL: dismiss requested");')
+replace_once(alert, "static synchronized void clear(Context c){",
+    'static synchronized void clear(Context c){AudioDiagnostics.event(c,"CALL: clear requested");')
 # Native24: install the shared audio policy and Android send feedback.
 java_dir = base / "java/com/fs/mesajlasma"
 policy = java_dir / "AudioFeedbackPolicy.java"

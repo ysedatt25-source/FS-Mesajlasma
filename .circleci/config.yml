@@ -115,6 +115,9 @@ commands:
               exit 1
             fi
             python3 tools/verify_release_assets.py
+            # Native23 candidate: only after the complete pinned Native22 baseline is verified.
+            python3 /tmp/fs-repository/Native23/apply_candidate.py
+            sha256sum -c FS-FINAL-SHA256.txt > /tmp/fs-native23-source-check.log
 jobs:
   regression-tests:
     docker:

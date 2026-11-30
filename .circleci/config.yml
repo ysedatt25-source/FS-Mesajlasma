@@ -69,6 +69,10 @@ commands:
             gzip -dc /tmp/fs-repository/Native21-presence-media.patch.gz > /tmp/native21-presence-media.patch
             git apply --check /tmp/native21-presence-media.patch
             git apply /tmp/native21-presence-media.patch
+            printf '%s  %s\n' cf5dfcf7e4579a52ff694f6a5d6591e25cdea4bbe5e75866f09d3e8860df005c /tmp/fs-repository/Native21-layout-fix.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native21-layout-fix.patch.gz > /tmp/native21-layout-fix.patch
+            git apply --check /tmp/native21-layout-fix.patch
+            git apply /tmp/native21-layout-fix.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4

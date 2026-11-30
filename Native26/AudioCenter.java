@@ -122,7 +122,8 @@ public final class AudioCenter extends Service {
         // Do not circumvent a user's explicit system channel settings.
         if(visual.getImportance()==NotificationManager.IMPORTANCE_NONE){log(c,"CALL: visual channel blocked");return false;}
         if(visual.getImportance()<NotificationManager.IMPORTANCE_DEFAULT||visual.getSound()!=null||visual.shouldVibrate()){
-            n.notify(NOTICE,original);log(c,"CALL: system channel owns sound");return true;
+            Notification userNotice=Notification.Builder.recoverBuilder(c,original).setChannelId(visualId).setOnlyAlertOnce(true).build();
+            n.notify(NOTICE,userNotice);log(c,"CALL: user-configured visual channel owns notification");return true;
         }
         Notification.Builder builder=Notification.Builder.recoverBuilder(c,original).setChannelId(visualId).setOnlyAlertOnce(true);
         if(Build.VERSION.SDK_INT>=31)builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
@@ -141,7 +142,7 @@ public final class AudioCenter extends Service {
     static void stopCall(Context context,String expected){
         Context c=context.getApplicationContext();
         MAIN.post(()->{
-            if(!ringingId.isEmpty()&&(ringingId.equals(expected)||!CallAlert.visible(c,ringingId))){
+            if(AudioFeedbackPolicy.stopCall(ringingId,expected,CallAlert.visible(c,ringingId))){
                 releasePlayer(RING);stopVibration();ringingId="";log(c,"CALL: explicit stop processed");
             }
         });
@@ -155,6 +156,10 @@ public final class AudioCenter extends Service {
         if(i==null){finish("empty start");return START_NOT_STICKY;}
         String incoming=i.getStringExtra("id");Notification notice=notification(i,"notice");
         if(notice==null){finish("missing notice");return START_NOT_STICKY;}
+        if(incoming==null||!CallAlert.visible(this,incoming)){
+            if(!id.isEmpty()&&CallAlert.visible(this,id))return START_NOT_STICKY;
+            finish("stale start");return START_NOT_STICKY;
+        }
         try{startForeground(NOTICE,notice);}
         catch(RuntimeException e){
             log(this,"CALL: promotion denied "+e.getClass().getSimpleName());
@@ -193,6 +198,7 @@ public final class AudioCenter extends Service {
             if(playing()&&owner==RING&&!acknowledged){acknowledged=true;log(this,"CALL: media player reports playback");CallAlertReceipt.send(this,id,"alerted");}
         }
         if(vibrate)buzz(this);else if(vibrationRequested){stopVibration();log(this,"CALL: vibration stopped by policy");}
+        if(!audible&&!acknowledged){acknowledged=true;CallAlertReceipt.send(this,id,"silent");}
     }
     private void finish(String why){
         MAIN.removeCallbacks(tick);releasePlayer(RING);stopVibration();

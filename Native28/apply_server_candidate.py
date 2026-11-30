@@ -17,6 +17,8 @@ def replace(old,new):
     global s
     if s.count(old)!=1:raise SystemExit("Unexpected server anchor: "+old)
     s=s.replace(old,new,1)
+replace("if origin and origin not in allowed and origin != f'{request.scheme}://{request.host}':",
+        "if origin and origin not in allowed and origin != f'{request.scheme}://{request.host}' and not (origin=='https://fs-locked-call.invalid' and request.path=='/api/calls/locked-socket' and os.environ.get('FS_LOCKED_CALLS')=='1'):")
 replace("    async def emit(self,user,event):\n",
         """    async def emit(self,user,event):
         locked=getattr(self,'locked_call_hub',None)

@@ -4,6 +4,9 @@ Abort on any unexpected source shape; do not overwrite unrelated changes."""
 from pathlib import Path
 import hashlib
 import re
+import math
+import struct
+import wave
 root = Path(".")
 base = root / "android/app/src/main"
 alert = base / "java/com/fs/mesajlasma/CallAlert.java"
@@ -15,7 +18,7 @@ def replace_once(path, old, new):
         raise SystemExit(f"Unexpected source anchor in {path}: {old}")
     path.write_text(s.replace(old, new, 1), encoding="utf-8")
 replace_once(alert, "manager.notify(11,notification);",
-    "if(!NativeCallRingService.offer(c,id,remaining,selected,notification))manager.notify(11,notification);")
+    "if(!NativeCallRingService.offer(c,id,remaining,selected,notification)){AudioDiagnostics.event(c,\"CALL: posting system notification fallback\");manager.notify(11,notification);}")
 replace_once(manifest, "<application", '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>\n  <application')
 replace_once(manifest, "</application>", '''<service android:name=".NativeCallRingService" android:exported="false" android:foregroundServiceType="specialUse">
     <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Incoming VoIP ringing until answer, decline or timeout"/>
@@ -27,9 +30,14 @@ service.write_bytes(Path("/tmp/fs-repository/Native23/NativeCallRingService.java
 # Trace failure boundaries without logging account, token, call ID or caller data.
 push = root / "android/app/src/push/java/com/fs/mesajlasma/FirebasePush.java"
 replace_once(push, '   JSONObject call=result.optJSONObject("ringing");',
-    '   JSONObject call=result.optJSONObject("ringing"); android.util.Log.i("FSCallRing",call==null?"verified call absent":"verified call snapshot received");')
+    '   JSONObject call=result.optJSONObject("ringing"); AudioDiagnostics.event(this,call==null?"FCM: verified call absent":"FCM: verified call snapshot received");')
 replace_once(push, '    CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));}',
-    '    boolean posted=CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));android.util.Log.i("FSCallRing",posted?"call alert accepted":"call alert rejected");}')
+    '    boolean posted=CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));AudioDiagnostics.event(this,posted?"FCM: call alert accepted":"FCM: call alert rejected");}')
+
+# Log the verified call push before the server fetch, so missing delivery is distinguishable.
+replace_once(push,
+    '   if(!allowed(this,"available"))return;\n   String prior=CallAlert.currentId(this);',
+    '   AudioDiagnostics.event(this,"FCM: call wake/refresh received; priority="+msg.getPriority());\n   if(!allowed(this,"available")){AudioDiagnostics.event(this,"FCM: call unavailable by local setting");return;}\n   String prior=CallAlert.currentId(this);')
 
 # Native24: install the shared audio policy and Android send feedback.
 java_dir = base / "java/com/fs/mesajlasma"
@@ -39,11 +47,26 @@ for target in (policy, feedback):
     if target.exists():
         raise SystemExit(f"Unexpected existing {target}")
     target.write_bytes((Path("/tmp/fs-repository/Native24") / target.name).read_bytes())
+diagnostics = java_dir / "AudioDiagnostics.java"
+diagnostics.write_bytes(Path("/tmp/fs-repository/Native25/AudioDiagnostics.java").read_bytes())
+# Original brief two-tone PCM, no externally licensed sound.
+tone = base / "res/raw/fs_message_sent.wav"
+rate=22050
+frames=[]
+for i in range(round(rate*.18)):
+    t=i/rate
+    fade=min(1,t/.008,max(0,(.18-t)/.05))
+    value=.22*fade*(math.sin(2*math.pi*760*t)+.55*math.sin(2*math.pi*1120*t))
+    frames.append(round(32767*value))
+with wave.open(str(tone),"wb") as f:
+    f.setparams((1,2,rate,0,"NONE","not compressed"))
+    f.writeframes(struct.pack("<"+"h"*len(frames),*frames))
 activity = java_dir / "MainActivity.java"
 replace_once(activity,
     '@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}',
     '''@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}
-  @JavascriptInterface public void messageSendSound(){runOnUiThread(()->{if(hasWindowFocus()&&!isFinishing())MessageSendFeedback.play(MainActivity.this);});}''')
+  @JavascriptInterface public void messageSendSound(){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){AudioDiagnostics.event(MainActivity.this,"MESSAGE: bridge invoked");MessageSendFeedback.play(MainActivity.this);}});}
+  @JavascriptInterface public void showAudioDiagnostics(){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())AudioDiagnostics.show(MainActivity.this);});}''')
 app = root / "web/app.js"
 # Only a newly created message (HTTP 201), never a failed request, GET, edit,
 # reaction update endpoint, or duplicate acknowledgement (HTTP 200).
@@ -58,6 +81,15 @@ new = '''  checkRequest();
 }
 async function keyFor(peer)'''
 replace_once(app, old, new)
+# Keep the existing ringtone preferences, and append a user-visible diagnostic entry.
+replace_once(app, "$('#ringtone-form').onsubmit=",
+    '''if(typeof window.FSNative?.showAudioDiagnostics==='function'){
+    const diagnosticButton=document.createElement('button');
+    diagnosticButton.type='button';diagnosticButton.className='secondary';diagnosticButton.textContent='Ses ve çağrı tanılama';
+    diagnosticButton.onclick=()=>window.FSNative.showAudioDiagnostics();
+    $('#ringtone-form').append(diagnosticButton);
+  }
+  $('#ringtone-form').onsubmit=''')
 
 # Story sticker rendering must not depend on the host's emoji font color support.
 # Keep the original pixel regression unchanged; fix production preview and export together.
@@ -80,7 +112,7 @@ replace_once(media_editor,
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, feedback, activity, app, media_editor)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, feedback, activity, app, media_editor, diagnostics, tone)}
 seen = set()
 out = []
 for line in lines:
@@ -96,4 +128,4 @@ for key,p in changed.items():
     if key not in seen:
         out.append(hashlib.sha256(p.read_bytes()).hexdigest() + "  " + key)
 hashes.write_text("\n".join(out)+"\n",encoding="utf-8")
-print("Native24 candidate: shared sound policy, call lifecycle and message acknowledgement integrated.")
+print("Native25 candidate: audited sound lifecycle, single notification owner and local diagnostics integrated.")

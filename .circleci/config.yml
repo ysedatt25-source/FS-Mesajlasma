@@ -81,6 +81,10 @@ commands:
             gzip -dc /tmp/fs-repository/Native21-effects-callwake.patch.gz > /tmp/native21-effects-callwake.patch
             git apply --check /tmp/native21-effects-callwake.patch
             git apply /tmp/native21-effects-callwake.patch
+            printf '%s  %s\n' 55cc43e35d4d20805a171f9fafca5615558d389999a69c8627d4c6a11c709efb /tmp/fs-repository/Native21-composer-wakeup-race.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native21-composer-wakeup-race.patch.gz > /tmp/native21-composer-wakeup-race.patch
+            git apply --check /tmp/native21-composer-wakeup-race.patch
+            git apply /tmp/native21-composer-wakeup-race.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4

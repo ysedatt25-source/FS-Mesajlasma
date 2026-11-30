@@ -15,6 +15,7 @@ class Grant:
     call_id: str
     session_hash: str
     expires: float
+    binding: str = ''
 
     def inbound(self, frame):
         if not isinstance(frame, dict) or not isinstance(frame.get('type'), str) or frame.get('type') not in INBOUND:
@@ -68,7 +69,7 @@ class Tickets:
     def __init__(self, clock=time.monotonic, limit=2048):
         self.clock, self.limit, self.pending = clock, limit, {}
 
-    def issue(self, *, user, peer, room, call_id, session_hash, remaining_ms):
+    def issue(self, *, user, peer, room, call_id, session_hash, remaining_ms, binding=''):
         if not all(isinstance(x, str) and x for x in (user, peer, room, call_id, session_hash)) or user == peer or type(remaining_ms) is not int or remaining_ms <= 0:
             raise ValueError('Invalid incoming call grant')
         now = self.clock()
@@ -76,7 +77,7 @@ class Tickets:
         if len(self.pending) >= self.limit:
             raise ValueError('Too many pending grants')
         ticket = secrets.token_urlsafe(32)
-        self.pending[hashlib.sha256(ticket.encode()).digest()] = Grant(user, peer, room, call_id, session_hash, now + min(15, remaining_ms / 1000))
+        self.pending[hashlib.sha256(ticket.encode()).digest()] = Grant(user, peer, room, call_id, session_hash, now + min(15, remaining_ms / 1000), binding)
         return ticket
 
     def consume(self, ticket):

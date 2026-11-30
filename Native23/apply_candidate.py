@@ -34,6 +34,13 @@ replace_once(push, '   JSONObject call=result.optJSONObject("ringing");',
 replace_once(push, '    CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));}',
     '    boolean posted=CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));AudioDiagnostics.event(this,posted?"FCM: call alert accepted":"FCM: call alert rejected");}')
 
+# Log raw arrival before session validation, without reading or recording any identifiers.
+raw_push = push.read_text(encoding="utf-8")
+raw_push, count = re.subn(r'(void\s+onMessageReceived\s*\([^)]*\)\s*\{)',
+    r'\1\n   String fsDiagKind=msg.getData().get("kind");if("call-wakeup-v1".equals(fsDiagKind)||"call-refresh-v1".equals(fsDiagKind))AudioDiagnostics.event(this,"FCM: raw call push arrived; priority="+msg.getPriority());',raw_push)
+if count != 1:
+    raise SystemExit("Unexpected Firebase message receiver signature")
+push.write_text(raw_push,encoding="utf-8")
 # Log the verified call push before the server fetch, so missing delivery is distinguishable.
 replace_once(push,
     '   if(!allowed(this,"available"))return;\n   String prior=CallAlert.currentId(this);',

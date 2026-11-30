@@ -148,6 +148,7 @@ dock_css = """
   box-sizing:border-box;
   min-height:0;
   isolation:isolate;
+  overflow:hidden;
 }
 #app .call.fs-premium.fs-direct-call > .controls {
   position:absolute !important;
@@ -166,9 +167,10 @@ dock_css = """
   padding:8px 4px;
   box-sizing:border-box;
   z-index:12;
-  background:#101a20d9;
-  border:1px solid #ffffff20;
-  border-radius:26px;
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+  border-radius:0;
 }
 #app .call.fs-premium.fs-direct-call > .controls > .control {
   flex:1 1 0;
@@ -185,6 +187,7 @@ dock_css = """
   box-sizing:border-box;
   width:clamp(44px,11vw,58px);
   height:clamp(44px,11vw,58px);
+  flex:none;
   min-width:44px;
   min-height:44px;
 }
@@ -197,7 +200,7 @@ dock_css = """
   pointer-events:none;
 }
 #app .call.fs-premium.fs-direct-call:not(.fs-video-live) > .person {
-  margin-bottom:calc(var(--fs-bottom-dock) + env(safe-area-inset-bottom));
+  margin-bottom:calc(var(--fs-bottom-dock) + env(safe-area-inset-bottom)) !important;
 }
 #app .call.fs-premium.fs-direct-call > header {
   z-index:13;
@@ -216,6 +219,9 @@ dock_css = """
     width:100%;max-width:none;
     grid-row:auto;grid-column:auto;
   }
+  #app .call.fs-premium.fs-direct-call > .controls > .control:has([data-action="end-call"]) {
+    grid-column:3;grid-row:2;
+  }
 }
 @media(orientation:landscape) and (max-height:500px) {
   #app .call.fs-premium.fs-direct-call {--fs-bottom-dock:70px;}
@@ -232,10 +238,24 @@ replace_once(dock_test,
     "return {fits:dock.left",
     "return {bottomAnchored:dock.bottom>=r.bottom-40&&dock.top>r.top+r.height*.5,headerSeparate:dock.top>=c.querySelector('header').getBoundingClientRect().bottom,distinctBluetooth:[...c.querySelectorAll('.control button')].filter(b=>b.getAttribute('aria-label')==='Bluetooth').length<=1,fits:dock.left")
 
+# Prevent cached legacy incoming channel from silently overriding the selected ringtone
+# when it was never explicitly customized. Keep blocked or user-customized channels untouched.
+ringtones = java_dir / "CallRingtones.java"
+replace_once(ringtones,
+    'if(!c.getSharedPreferences(PREFS,0).contains(KEY) && c.getSystemService(NotificationManager.class).getNotificationChannel("incoming")!=null) return "incoming";',
+    '''if(!c.getSharedPreferences(PREFS,0).contains(KEY)){
+            NotificationChannel old=c.getSystemService(NotificationManager.class).getNotificationChannel("incoming");
+            if(old!=null){
+                if(android.os.Build.VERSION.SDK_INT<30||old.hasUserSetSound()||old.hasUserSetImportance()||old.getImportance()<NotificationManager.IMPORTANCE_HIGH)return "incoming";
+                if(old.getSound()!=null&&old.getAudioAttributes()!=null&&old.getAudioAttributes().getUsage()==AudioAttributes.USAGE_NOTIFICATION_RINGTONE)return "incoming";
+                AudioDiagnostics.event(c,"CALL: legacy uncustomized channel has no ringtone usage; selecting normal ringtone channel");
+            }
+        }''')
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones)}
 seen = set()
 out = []
 for line in lines:

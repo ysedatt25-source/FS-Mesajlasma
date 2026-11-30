@@ -65,7 +65,7 @@ commands:
             gzip -dc /tmp/fs-repository/Native20-admin-provision.patch.gz > /tmp/native20-admin-provision.patch
             git apply --check /tmp/native20-admin-provision.patch
             git apply /tmp/native20-admin-provision.patch
-            printf '%s  %s\n' 20e742f62c4497acb4c58b5bf19ff90bf3371133a047dc752b0242cad5d3cb5f /tmp/fs-repository/Native21-presence-media.patch.gz | sha256sum -c -
+            printf '%s  %s\n' 020297e7e34a10250b516a25dec7c9c1dc2fe97016fa050b385a836d3bc340ae /tmp/fs-repository/Native21-presence-media.patch.gz | sha256sum -c -
             gzip -dc /tmp/fs-repository/Native21-presence-media.patch.gz > /tmp/native21-presence-media.patch
             git apply --check /tmp/native21-presence-media.patch
             git apply /tmp/native21-presence-media.patch

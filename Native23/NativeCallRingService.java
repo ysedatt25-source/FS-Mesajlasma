@@ -95,7 +95,10 @@ public final class NativeCallRingService extends Service {
                 nm.cancel(ID);
                 nm.notify(ID, fallback);
             }
-            finishRinging();
+            handler.removeCallbacks(tick);
+            stopAudio();
+            stopForeground(STOP_FOREGROUND_DETACH);
+            stopSelf();
             return START_NOT_STICKY;
         }
         if (incoming == null || !CallAlert.visible(this, incoming)) {

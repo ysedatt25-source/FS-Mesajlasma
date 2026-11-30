@@ -404,6 +404,46 @@ replace_once(presentation_test,
     'assert.equal(local.srcObject,stream);});',
     'assert.equal(local.srcObject,stream);assert.equal(nodes["#fs-call-audio-owner"],sink);assert.equal(sink.srcObject,peer);c.remote=null;vm.runInContext("attachVideo()",context);assert.equal(nodes["#fs-call-audio-owner"],undefined);assert.equal(sink.srcObject,null);assert.equal(sink.paused,true);});')
 
+# Native27: receiving a verified call does not require opening the calculator or WebView.
+# Preserve the Android notification and server invitation when the user only locks/minimizes.
+# Logout, explicit decline, unavailable state and accepted/active call cleanup stay unchanged.
+replace_once(activity,
+    'if(resumed&&!callAudioActive){stopRingtonePreview();CallAlert.post(MainActivity.this,id,45000,video,false,silent);}',
+    'if(!callAudioActive&&!isFinishing()&&!isDestroyed()){stopRingtonePreview();CallAlert.post(MainActivity.this,id,45000,video,true,silent);}')
+replace_once(app,
+    'cleanup(()=>outgoingRingback.stop());cleanup(()=>callRingtones.stop());cleanup(()=>{if(state.call?.incoming)window.FSNative?.dismissCallRingtone?.(state.call.callId)});',
+    '''const retainNativeIncoming=!!(state.call?.incoming&&!state.call.accepting&&state.call.callId&&state.settings?.available!==false&&typeof window.FSNative?.presentIncomingCall==="function");
+  cleanup(()=>outgoingRingback.stop());cleanup(()=>callRingtones.stop());cleanup(()=>{if(state.call?.incoming&&!retainNativeIncoming)window.FSNative?.dismissCallRingtone?.(state.call.callId)});''')
+replace_once(app,
+    'if(state.call){const c=state.call;try{if(state.socket?.readyState===1)state.socket.send(JSON.stringify({type:c.group?"group-call-leave":"hangup",room:c.room.id,...(c.callId?{callId:c.callId}:{})}))}',
+    'if(state.call){const c=state.call;try{if(!retainNativeIncoming&&state.socket?.readyState===1)state.socket.send(JSON.stringify({type:c.group?"group-call-leave":"hangup",room:c.room.id,...(c.callId?{callId:c.callId}:{})}))}')
+# Existing native notification can be updated to fullscreen without restarting audio.
+# FCM may race a foreground WebView notification; retain the same call and original timeout.
+replace_once(alert,
+    'if(current(c,id))return true; // poll + push must not re-ring the same invitation',
+    '''if(current(c,id)){
+   if(fullScreen&&visible(c,id)&&canFullScreen(manager)){
+    for(android.service.notification.StatusBarNotification active:manager.getActiveNotifications()){
+     if(active.getId()!=11||active.getTag()!=null)continue;
+     Notification old=active.getNotification();
+     NotificationChannel actual=manager.getNotificationChannel(old.getChannelId());
+     if(old.fullScreenIntent==null&&actual!=null&&actual.getImportance()>=NotificationManager.IMPORTANCE_HIGH){
+      PendingIntent open=PendingIntent.getActivity(c,0,intent(c,IncomingCallActivity.class,id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+      long left=Math.min(prefs(c).getLong("until",0)-SystemClock.elapsedRealtime(),prefs(c).getLong("wallUntil",0)-System.currentTimeMillis());
+      if(left>0)manager.notify(11,Notification.Builder.recoverBuilder(c,old).setOnlyAlertOnce(true).setFullScreenIntent(open,true).setTimeoutAfter(left).build());
+     }
+     break;
+    }
+   }
+   return true; // never restart the ringtone or resurrect a dismissed invitation
+  }''')
+# Explicitly report FCM registration and rejection stages without identifiers or tokens.
+replace_once(push,
+    'Session before=session(this,false);if(before==null||!before.binding.equals(data.get("binding")))return;',
+    'Session before=session(this,false);if(before==null||!before.binding.equals(data.get("binding"))){AudioDiagnostics.event(this,"FCM: no matching enabled device registration");return;}')
+# Test the same lock decision in the real generated application, including old bridge, unavailable
+# and accepting calls. Verify the foreground bridge no longer drops paused WebView calls.
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()

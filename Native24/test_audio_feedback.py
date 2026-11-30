@@ -19,7 +19,11 @@ public final class AudioPolicyTest {
             if(AudioFeedbackPolicy.sound(mode,volume,dnd,enabled)!=sound)throw new AssertionError("sound");
             if(AudioFeedbackPolicy.vibration(mode,dnd,enabled)!=vibrate)throw new AssertionError("vibration");
           }
-    System.out.println("PASS shared audio policy matrix");
+    if(AudioFeedbackPolicy.stopCall("new","old",true))throw new AssertionError("stale stop killed newer call");
+    if(!AudioFeedbackPolicy.stopCall("new","new",true))throw new AssertionError("explicit stop failed");
+    if(!AudioFeedbackPolicy.stopCall("new","old",false))throw new AssertionError("expired call not released");
+    if(AudioFeedbackPolicy.stopCall("","old",false))throw new AssertionError("empty call stopped");
+    System.out.println("PASS shared audio policy matrix and call-stop lifecycle");
   }
 }""")
     subprocess.run(["javac","-d",td,str(root/"AudioFeedbackPolicy.java"),str(harness)],check=True)
@@ -41,3 +45,19 @@ document.hidden=false;state.page='home';run({status:201},{method:'POST'},'/rooms
 assert.equal(count,1);console.log('PASS message acknowledgement routing');
 """)
     subprocess.run(["node",str(js)],check=True)
+
+    import wave, struct
+    center=(root/"AudioCenter.java").read_text(encoding="utf-8")
+    assert not (root/"NativeCallRingService.java").exists()
+    assert not (root/"MessageSendFeedback.java").exists()
+    for name in ("CallAlert.java","MainActivity.java","MessageNotice.java","AudioDiagnostics.java"):
+        assert "AudioCenter." in (root/name).read_text(encoding="utf-8"), name
+    assert center.count("new MediaPlayer()")==1, "multiple audio player owners"
+    assert "CallAlertReceipt.send(this,id,\"alerted\")" in center
+    assert "CallAlertReceipt.send(c,id,\"displayed\")" in (root/"CallAlert.java").read_text(encoding="utf-8")
+    assert "AudioCenter.stopCall" in (root/"CallAlert.java").read_text(encoding="utf-8")
+    with wave.open("android/app/src/main/res/raw/fs_message_sent.wav","rb") as tone:
+        assert tone.getframerate()==22050 and tone.getnchannels()==1
+        samples=struct.unpack("<"+"h"*tone.getnframes(),tone.readframes(tone.getnframes()))
+        assert max(abs(x) for x in samples)>2000
+    print("PASS unified audio wiring, old playback classes absent, non-silent bundled WAV")

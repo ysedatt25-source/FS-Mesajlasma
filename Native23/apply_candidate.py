@@ -304,10 +304,85 @@ replace_once(channel_test,
   android.os.Build.VERSION.SDK_INT=35;
   System.out.println("PASS production ringtone selection, mute migration, vibration, restoration and user controls");''')
 
+# Keep the direct call remote audio element outside #app (all screen renders replace #app).
+# Preserve the video-swap validity guard and object-fit logic from the verified baseline.
+app_source=app.read_text(encoding="utf-8")
+start=app_source.index("function attachVideo() {")
+end=app_source.index("function callElapsedLabel(",start)
+old_attach=app_source[start:end]
+first=old_attach.index("  function attach(")
+last=old_attach.index('  if(remote?.tagName==="VIDEO")',first)
+if "fs-background-call" not in old_attach or "attachGroupMedia(c)" not in old_attach:
+    raise SystemExit("Unexpected direct call audio layout")
+new_attach=old_attach[:first]+'''  function attach(el,stream){
+    if(!el)return;
+    el.muted=true;
+    if(el.srcObject!==(stream||null))el.srcObject=stream||null;
+    if(stream&&el.tagName==="VIDEO"&&el.paused)el.play?.().catch(()=>{});
+  }
+  // All visual surfaces are muted before the independent audio sink starts.
+  attach(mini,c.extras?.remote==="off"?c.stream:c.remote);
+  attach(remote,c.swapped?c.stream:c.remote);
+  attach(local,c.swapped?c.remote:c.stream);
+  let audio=$("#fs-call-audio-owner");
+  if(audio&&audio._fsCall!==c){audio.pause?.();audio.srcObject=null;audio.remove();audio=null;}
+  if(c.remote){
+    if(!audio){
+      audio=document.createElement("audio");audio.id="fs-call-audio-owner";
+      audio.autoplay=true;audio.setAttribute?.("playsinline","");
+      audio._fsCall=c;document.body.append(audio);
+    }
+    audio.muted=false;
+    if(audio.srcObject!==c.remote)audio.srcObject=c.remote;
+    if(audio.paused&&!audio._fsPlayPending){
+      audio._fsPlayPending=true;
+      Promise.resolve(audio.play()).catch(()=>{}).finally(()=>{audio._fsPlayPending=false;});
+    }
+  }else if(audio){audio.pause?.();audio.srcObject=null;audio.remove();}
+'''+old_attach[last:]
+app_source=app_source[:start]+new_attach+app_source[end:]
+# Explicit teardown on hangup and lock; do not stop incoming MediaStreamTracks owned by WebRTC here.
+cleanup='const fsCallAudio=$("#fs-call-audio-owner");if(fsCallAudio){fsCallAudio.pause?.();fsCallAudio.srcObject=null;fsCallAudio.remove();}'
+# Insert inside the existing teardown paths without changing their signaling or PIN behavior.
+if app_source.count('syncCallReturnBanner();$("#fs-background-call")?.remove();')!=1:
+    raise SystemExit("Unexpected call teardown")
+app_source=app_source.replace('syncCallReturnBanner();$("#fs-background-call")?.remove();',
+    'syncCallReturnBanner();'+cleanup+'$("#fs-background-call")?.remove();')
+# showLock tears down the active call before displaying the calculator.
+lock_start=app_source.index("function showLock()")
+lock_end=app_source.index("state.call=null;",lock_start)
+app_source=app_source[:lock_end]+cleanup+app_source[lock_end:]
+# Remove the obsolete direct-call audio-removal branch on chat PiP creation.
+app_source=app_source.replace("$('#fs-background-call')?.remove();bindChatPip();","bindChatPip();")
+app.write_text(app_source,encoding="utf-8")
+# Update the actual production-function tests for the new ownership model, retaining swap,
+# stale-stream, media-mode and stats assertions and adding identity checks.
+audio_ui_test=root/"tests/stage06-call.test.mjs"
+test_source=audio_ui_test.read_text(encoding="utf-8")
+test_source=test_source.replace("document={createElement:()=>mk('','AUDIO')}","document={body:app,createElement:()=>mk('','AUDIO')}")
+test_source=test_source.replace("assert.equal(r.muted,false);","assert.equal(r.muted,true);assert.equal(f.nodes.get('fs-call-audio-owner').muted,false);")
+test_source=test_source.replace("assert.equal(f.nodes.get('remote-video').srcObject,null);","assert.equal(f.nodes.get('remote-video').srcObject,null);assert.equal(f.nodes.has('fs-call-audio-owner'),false);")
+needle="test('chat video and background audio have exactly one audible remote owner',"
+tstart=test_source.index(needle)
+tend=test_source.index("\ntest(",tstart+len(needle))
+test_source=test_source[:tstart]+'''test('one persistent audible remote owner survives video and route changes',()=>{
+ const f=fixture({page:'chat',extras:{remote:'off',mode:'camera'}});
+ f.run();const audio=f.nodes.get('fs-call-audio-owner');
+ assert.equal(audio.srcObject,f.state.call.remote);assert.equal(audio.muted,false);
+ assert.equal(f.nodes.get('call-mini').muted,true);
+ f.state.call.extras.remote='camera';f.run();
+ assert.equal(f.nodes.get('fs-call-audio-owner'),audio);
+ assert.equal(f.nodes.get('call-mini').muted,true);
+ assert.equal(f.nodes.get('call-mini').srcObject,f.state.call.remote);
+ f.state.page='call';f.run();assert.equal(f.nodes.get('fs-call-audio-owner'),audio);
+ f.state.call.remote=null;f.run();assert.equal(f.nodes.has('fs-call-audio-owner'),false);
+});'''+test_source[tend:]
+audio_ui_test.write_text(test_source,encoding="utf-8")
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones, preview_test, channel_test)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones, preview_test, channel_test, audio_ui_test)}
 seen = set()
 out = []
 for line in lines:

@@ -18,6 +18,8 @@ class LockedCallHub:
             return False
         if not s.one('SELECT 1 FROM sessions WHERE token=? AND user=? AND expires>?', (g.session_hash, g.user, self.now())):
             return False
+        if not g.binding or not s.one('SELECT 1 FROM push_registrations WHERE session_id=? AND binding=?', (g.session_hash,g.binding)):
+            return False
         if self.blocked(s, g.user, g.peer):
             return False
         row = s.one('SELECT connected,ended FROM calls WHERE id=?', (g.call_id,))
@@ -91,6 +93,7 @@ class LockedCallHub:
                     if accepted or not self.matches_ringing(g): continue
                     self.store.run("UPDATE calls SET connected=?,status='connected' WHERE id=? AND connected IS NULL AND ended IS NULL", (self.now(), g.call_id))
                     accepted = True
+                    await ws.send_json({'type':'accepted','room':g.room,'callId':g.call_id})
                     await self.store.broadcast(g.room, {**frame, 'from': g.user})
                 elif kind in ('hangup', 'call-rejected'):
                     if accepted or self.matches_ringing(g): await self.end(g, 'rejected' if kind == 'call-rejected' else 'ended')
@@ -130,7 +133,7 @@ def install_locked_calls(app, *, push_session, ringing, blocked, now, rate, conf
         c = ringing(s, user)
         if not c or c['callId'] != call_id or not s.one('SELECT 1 FROM sessions WHERE token=? AND user=? AND expires>?', (session,user,now())) or not s.one('SELECT 1 FROM push_registrations WHERE session_id=? AND binding=?', (session,binding)):
             raise web.HTTPConflict()
-        value = hub.tickets.issue(user=user, peer=c['from'], room=c['room'], call_id=c['callId'], session_hash=session, remaining_ms=c['remainingMs'])
+        value = hub.tickets.issue(user=user, peer=c['from'], room=c['room'], call_id=c['callId'], session_hash=session, remaining_ms=c['remainingMs'], binding=binding)
         return web.json_response({'ticket': value, 'callId': c['callId'], 'room': c['room'], 'video': bool(c['video']), 'iceServers': ice}, headers={'Cache-Control':'no-store'})
 
     app.router.add_post('/api/calls/locked-ticket', ticket)

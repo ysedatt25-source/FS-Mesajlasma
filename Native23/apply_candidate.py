@@ -260,16 +260,54 @@ replace_once(ringtones,
     '''if(!c.getSharedPreferences(PREFS,0).contains(KEY)){
             NotificationChannel old=c.getSystemService(NotificationManager.class).getNotificationChannel("incoming");
             if(old!=null){
-                if(android.os.Build.VERSION.SDK_INT<30||old.hasUserSetSound()||old.hasUserSetImportance()||old.getImportance()<NotificationManager.IMPORTANCE_HIGH)return "incoming";
+                if(android.os.Build.VERSION.SDK_INT<30||old.hasUserSetSound()||old.hasUserSetImportance()||old.getImportance()<NotificationManager.IMPORTANCE_HIGH||!old.shouldVibrate()||old.getSound()==null)return "incoming";
                 if(old.getSound()!=null&&old.getAudioAttributes()!=null&&old.getAudioAttributes().getUsage()==AudioAttributes.USAGE_NOTIFICATION_RINGTONE)return "incoming";
                 AudioDiagnostics.event(c,"CALL: legacy uncustomized channel has no ringtone usage; selecting normal ringtone channel");
             }
         }''')
 
+# Extend the existing Android test doubles to match the real Android APIs.
+# Keep every prior assertion and add old-channel migration and explicit-user-choice cases.
+channel_test=root/"tests/test_call_channel_runtime.py"
+replace_once(channel_test, "STUBS={\n", """STUBS={
+'android/os/Build.java':'''package android.os; public final class Build { public static final class VERSION { public static int SDK_INT=35; } }''',
+'com/fs/mesajlasma/AudioDiagnostics.java':'''package com.fs.mesajlasma; import android.content.Context; final class AudioDiagnostics { static void event(Context c,String s){} }''',
+""")
+replace_once(channel_test,
+    "public AudioAttributes attributes; public boolean vibration;",
+    "public AudioAttributes attributes; public boolean userSound,userImportance; public boolean vibration;")
+replace_once(channel_test,
+    "public Uri getSound(){return sound;} public void enableVibration",
+    "public Uri getSound(){return sound;} public AudioAttributes getAudioAttributes(){return attributes;} public boolean hasUserSetSound(){return userSound;} public boolean hasUserSetImportance(){return userImportance;} public boolean shouldVibrate(){return vibration;} public void enableVibration")
+replace_once(channel_test,
+    "public int usage; public static class Builder",
+    "public int usage; public int getUsage(){return usage;} public static class Builder")
+replace_once(channel_test,
+    '  System.out.println("PASS production ringtone selection, mute migration, vibration, restoration and user controls");',
+    '''  // Legacy channel migration: only a clearly uncustomized high-importance channel
+  // with vibration already enabled and a non-ringtone audio usage may be replaced.
+  Context oldDefault=new Context();
+  NotificationChannel old=new NotificationChannel("incoming","legacy",4);
+  old.setSound(android.net.Uri.parse("content:legacy"),new android.media.AudioAttributes.Builder().setUsage(5).build());
+  old.enableVibration(true);oldDefault.manager.createNotificationChannel(old);
+  check(!CallRingtones.currentChannel(oldDefault).equals("incoming"),"uncustomized legacy usage migrated");
+  check(oldDefault.manager.getNotificationChannel("incoming")==old,"legacy channel untouched");
+  for(int variant=0;variant<5;variant++){
+   Context choice=new Context();NotificationChannel keep=new NotificationChannel("incoming","legacy",variant==2?2:4);
+   keep.setSound(variant==3?null:android.net.Uri.parse("content:user"),new android.media.AudioAttributes.Builder().setUsage(5).build());
+   keep.enableVibration(variant!=4);keep.userSound=variant==0||variant==3;keep.userImportance=variant==1;
+   choice.manager.createNotificationChannel(keep);
+   check(CallRingtones.currentChannel(choice).equals("incoming"),"user choice preserved "+variant);
+  }
+  android.os.Build.VERSION.SDK_INT=29;
+  check(CallRingtones.currentChannel(oldDefault).equals("incoming"),"pre-30 legacy preserved");
+  android.os.Build.VERSION.SDK_INT=35;
+  System.out.println("PASS production ringtone selection, mute migration, vibration, restoration and user controls");''')
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones, preview_test)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones, preview_test, channel_test)}
 seen = set()
 out = []
 for line in lines:

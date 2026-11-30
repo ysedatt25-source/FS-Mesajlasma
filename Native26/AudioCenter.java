@@ -30,6 +30,8 @@ public final class AudioCenter extends Service {
     private int attempts;
     private String lastPolicy="";
     private Uri playingUri;
+    private Notification systemFallback;
+    private boolean handedToSystem;
 
     private static void log(Context c,String event){AudioDiagnostics.event(c,event);}
     private static NotificationManager manager(Context c){return c.getSystemService(NotificationManager.class);}
@@ -148,9 +150,9 @@ public final class AudioCenter extends Service {
         });
     }
     private final Runnable tick=new Runnable(){public void run(){
-        if(!CallAlert.visible(AudioCenter.this,id)||SystemClock.elapsedRealtime()>=deadline){finish("dismissed or expired");return;}
+        if(!id.equals(ringingId)||!CallAlert.visible(AudioCenter.this,id)||SystemClock.elapsedRealtime()>=deadline){finish("dismissed or expired");return;}
         try{reconcile();}catch(RuntimeException e){log(AudioCenter.this,"CALL: policy error "+e.getClass().getSimpleName());}
-        MAIN.postDelayed(this,250);
+        if(!handedToSystem&&id.equals(ringingId))MAIN.postDelayed(this,250);
     }};
     @Override public int onStartCommand(Intent i,int flags,int startId){
         if(i==null){finish("empty start");return START_NOT_STICKY;}
@@ -168,7 +170,8 @@ public final class AudioCenter extends Service {
             MAIN.removeCallbacks(tick);releasePlayer(RING);stopVibration();ringingId="";stopForeground(STOP_FOREGROUND_DETACH);stopSelf();return START_NOT_STICKY;
         }
         if(incoming==null||!CallAlert.visible(this,incoming)){finish("stale invitation");return START_NOT_STICKY;}
-        if(!incoming.equals(id)){releasePlayer();stopVibration();attempts=0;nextAttempt=0;acknowledged=false;lastPolicy="";playingUri=null;}
+        if(!incoming.equals(id)){releasePlayer();stopVibration();attempts=0;nextAttempt=0;acknowledged=false;lastPolicy="";playingUri=null;handedToSystem=false;}
+        systemFallback=notification(i,"fallback");
         id=incoming;ringingId=id;policyId=i.getStringExtra("policy");quiet=i.getBooleanExtra("quiet",false);
         deadline=SystemClock.elapsedRealtime()+Math.max(0,Math.min(45000,i.getLongExtra("remaining",0)));
         MAIN.removeCallbacks(tick);log(this,"CALL: foreground service active");tick.run();return START_NOT_STICKY;
@@ -177,6 +180,7 @@ public final class AudioCenter extends Service {
         NotificationManager n=manager(this);AudioManager a=getSystemService(AudioManager.class);
         NotificationChannel ch=n.getNotificationChannel(policyId);
         boolean allowed=n.areNotificationsEnabled()&&interruptions(this)&&ch!=null&&ch.getImportance()>=NotificationManager.IMPORTANCE_DEFAULT;
+        if(!n.areNotificationsEnabled()||ch==null||ch.getImportance()==NotificationManager.IMPORTANCE_NONE){finish("notification permission or channel revoked");return;}
         int mode=a.getRingerMode();int volume=a.getStreamVolume(AudioManager.STREAM_RING);
         boolean audible=AudioFeedbackPolicy.sound(mode,volume,allowed,ch!=null&&ch.getSound()!=null&&!quiet&&!CallRingtones.muted(this));
         boolean vibrate=AudioFeedbackPolicy.vibration(mode,allowed,ch!=null&&ch.shouldVibrate());
@@ -192,10 +196,17 @@ public final class AudioCenter extends Service {
             if(owner==RING&&prepared&&!playing()){log(this,"CALL: player stopped unexpectedly");releasePlayer(RING);}
             if(owner!=RING&&now>=nextAttempt&&attempts<4){
                 nextAttempt=now+1000;attempts++;
-                Uri source=attempts<=2?wanted:RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+                Uri source=attempts<=2?wanted:attempts==3?RingtoneManager.getActualDefaultRingtoneUri(this,RingtoneManager.TYPE_RINGTONE):Uri.parse("android.resource://"+getPackageName()+"/raw/fs_ring_classic");
                 if(source!=null)play(this,source,RING,true);
             }
             if(playing()&&owner==RING&&!acknowledged){acknowledged=true;log(this,"CALL: media player reports playback");CallAlertReceipt.send(this,id,"alerted");}
+            if(attempts>=4&&owner!=RING&&now>=nextAttempt&&systemFallback!=null){
+                log(this,"CALL: all native ringtone attempts failed; handing off to original Android notification");
+                releasePlayer(RING);stopVibration();handedToSystem=true;
+                stopForeground(STOP_FOREGROUND_DETACH);
+                n.cancel(NOTICE);n.notify(NOTICE,systemFallback);
+                ringingId="";stopSelf();return;
+            }
         }
         if(vibrate)buzz(this);else if(vibrationRequested){stopVibration();log(this,"CALL: vibration stopped by policy");}
         if(!audible&&!acknowledged){acknowledged=true;CallAlertReceipt.send(this,id,"silent");}
@@ -207,6 +218,6 @@ public final class AudioCenter extends Service {
         if(current.isEmpty()||current.equals(id))manager(this).cancel(NOTICE);
         log(this,"CALL: stop "+why);stopForeground(STOP_FOREGROUND_DETACH);stopSelf();
     }
-    @Override public void onDestroy(){MAIN.removeCallbacks(tick);releasePlayer(RING);stopVibration();if(ringingId.equals(id))ringingId="";super.onDestroy();}
+    @Override public void onDestroy(){MAIN.removeCallbacks(tick);if(ringingId.equals(id)){releasePlayer(RING);stopVibration();ringingId="";}super.onDestroy();}
     @Override public IBinder onBind(Intent i){return null;}
 }

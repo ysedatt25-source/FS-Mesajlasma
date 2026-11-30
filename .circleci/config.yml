@@ -121,26 +121,49 @@ commands:
 jobs:
   regression-tests:
     docker:
-      - image: cimg/android:2026.11.1-node
+      # Browser system libraries are baked into this published image; no runtime apt needed.
+      - image: cimg/android:2026.08.1-browsers
     resource_class: large
     working_directory: ~/fs-release
     steps:
       - restore_call_audio
       - run:
           name: Install pinned test dependencies
+          no_output_timeout: 20m
           command: |
-            sudo apt-get update -qq
-            sudo apt-get install -y python3-venv
-            python3 -m venv .venv
+            set -euxo pipefail
+            retry() {
+              local attempt
+              for attempt in 1 2 3; do
+                echo "Dependency installation attempt $attempt/3: $*"
+                if "$@"; then return 0; fi
+                if [ "$attempt" -lt 3 ]; then sleep $((attempt * 10)); fi
+              done
+              echo "Dependency installation failed after three attempts: $*" >&2
+              return 1
+            }
+            # Never use apt here. Bootstrap an isolated environment from PyPI if ensurepip is absent.
+            if ! python3 -m venv .venv; then
+              rm -rf .venv
+              python3 -m venv --without-pip .venv
+              wheel="$(python3 /tmp/fs-repository/Native24/bootstrap_pip.py)"
+              PYTHONPATH="$wheel" .venv/bin/python -m pip install --no-index "$wheel"
+            fi
             . .venv/bin/activate
-            pip install -r server/requirements.txt playwright==1.57.0
-            npm ci --no-audit --no-fund
-            python -m playwright install --with-deps chromium
+            retry timeout 6m python -m pip install --timeout 30 --retries 2 -r server/requirements.txt playwright==1.57.0
+            retry timeout 6m npm ci --no-audit --no-fund --loglevel=info --fetch-retries=2 --fetch-timeout=60000
+            export PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=120000
+            retry timeout 8m python -m playwright install chromium
+            # Prove the exact downloaded browser and its shared libraries actually work.
+            python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=True, executable_path=p.chromium.executable_path, args=["--no-sandbox"]); print("Chromium smoke test:",b.version); b.close(); p.stop()'
+            javac -version
+            node --version
       - run:
           name: All regression suites (collect all failures; block APK on any failure)
           command: |
             . .venv/bin/activate
             export FS_CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+            python /tmp/fs-repository/Native24/test_audio_feedback.py
             python tools/ci_verify.py
             python tools/ci_source_identity.py record-tests
           no_output_timeout: 20m

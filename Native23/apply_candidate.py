@@ -31,10 +31,56 @@ replace_once(push, '   JSONObject call=result.optJSONObject("ringing");',
 replace_once(push, '    CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));}',
     '    boolean posted=CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));android.util.Log.i("FSCallRing",posted?"call alert accepted":"call alert rejected");}')
 
+# Native24: install the shared audio policy and Android send feedback.
+java_dir = base / "java/com/fs/mesajlasma"
+policy = java_dir / "AudioFeedbackPolicy.java"
+feedback = java_dir / "MessageSendFeedback.java"
+for target in (policy, feedback):
+    if target.exists():
+        raise SystemExit(f"Unexpected existing {target}")
+    target.write_bytes((Path("/tmp/fs-repository/Native24") / target.name).read_bytes())
+activity = java_dir / "MainActivity.java"
+replace_once(activity,
+    '@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}',
+    '''@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}
+  @JavascriptInterface public void messageSendSound(){runOnUiThread(()->{if(hasWindowFocus()&&!isFinishing())MessageSendFeedback.play(MainActivity.this);});}''')
+app = root / "web/app.js"
+# Only a newly created message (HTTP 201), never a failed request, GET, edit,
+# reaction update endpoint, or duplicate acknowledgement (HTTP 200).
+# Keep the hook inside the API's already validated session boundary.
+old = '  checkRequest();\n  return data;\n}\nasync function keyFor(peer)'
+new = '''  checkRequest();
+  if(response.status===201 && String(options.method||"GET").toUpperCase()==="POST"
+      && /^\\/rooms\\/[^/?]+\\/messages$/.test(path) && !document.hidden && state.page==="chat"){
+    try{window.FSNative?.messageSendSound?.();}catch{}
+  }
+  return data;
+}
+async function keyFor(peer)'''
+replace_once(app, old, new)
+
+# Story sticker rendering must not depend on the host's emoji font color support.
+# Keep the original pixel regression unchanged; fix production preview and export together.
+media_editor = root / "web/media-editor.js"
+replace_once(media_editor,
+    "c.fillText(item.emoji,item.x*canvas.width,item.y*canvas.height);",
+    '''if(item.emoji==='❤️'||item.emoji==='❤'){
+    c.save();c.translate(item.x*canvas.width,item.y*canvas.height);c.scale(font,font);
+    const fill=c.createLinearGradient(0,-.45,0,.45);fill.addColorStop(0,'#ff5268');fill.addColorStop(1,'#d91635');
+    c.fillStyle=fill;c.beginPath();c.moveTo(0,.43);
+    c.bezierCurveTo(-.12,.30,-.49,.08,-.49,-.18);
+    c.bezierCurveTo(-.49,-.46,-.17,-.54,0,-.29);
+    c.bezierCurveTo(.17,-.54,.49,-.46,.49,-.18);
+    c.bezierCurveTo(.49,.08,.12,.30,0,.43);c.closePath();c.fill();c.restore();
+   }else{
+    c.font=font+'px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
+    c.fillText(item.emoji,item.x*canvas.width,item.y*canvas.height);
+   }''')
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, feedback, activity, app, media_editor)}
 seen = set()
 out = []
 for line in lines:
@@ -50,4 +96,4 @@ for key,p in changed.items():
     if key not in seen:
         out.append(hashlib.sha256(p.read_bytes()).hexdigest() + "  " + key)
 hashes.write_text("\n".join(out)+"\n",encoding="utf-8")
-print("Native23 candidate: source anchors verified; native ringtone service integrated.")
+print("Native24 candidate: shared sound policy, call lifecycle and message acknowledgement integrated.")

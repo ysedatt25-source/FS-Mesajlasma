@@ -85,7 +85,7 @@ commands:
             gzip -dc /tmp/fs-repository/Native21-composer-wakeup-race.patch.gz > /tmp/native21-composer-wakeup-race.patch
             git apply --check /tmp/native21-composer-wakeup-race.patch
             git apply /tmp/native21-composer-wakeup-race.patch
-            printf '%s  %s\n' 2aa3b5b830880b2632df0d69b71bd3f6fa106c881b6fcc2c56a316dbf9319a4f /tmp/fs-repository/Native22-call-vibration.patch.gz | sha256sum -c -
+            printf '%s  %s\n' 519c9d5479fc3f719d23af18a2f740b83d3f3fd445efd31d00056d7d09007201 /tmp/fs-repository/Native22-call-vibration.patch.gz | sha256sum -c -
             gzip -dc /tmp/fs-repository/Native22-call-vibration.patch.gz > /tmp/native22-call-vibration.patch
             git apply --check /tmp/native22-call-vibration.patch
             git apply /tmp/native22-call-vibration.patch

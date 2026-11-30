@@ -164,6 +164,9 @@ jobs:
             . .venv/bin/activate
             export FS_CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
             python /tmp/fs-repository/Native24/test_audio_feedback.py
+            python /tmp/fs-repository/Native26/test_persistent_call_audio.py
+            # Fail early on camera/audio integration, before the long full regression.
+            node --test tests/call-video-presentation.test.mjs tests/stage06-call.test.mjs
             python tools/ci_verify.py
             python tools/ci_source_identity.py record-tests
           no_output_timeout: 20m
@@ -220,19 +223,19 @@ jobs:
             python3 tools/ci_source_identity.py check-build
             sdkmanager 'build-tools;35.0.0'
             bash tools/sign_push_ci.sh
-            # Distinct name for the device-test package; preserve original signing artifacts.
-            mkdir -p build/ci/native25-delivery
+            # Distinct Native26 name for the device-test package; preserve original signing artifacts.
+            mkdir -p build/ci/native26-delivery
             mapfile -t apks < <(find build/ci/signed -type f -name '*.apk')
             test "${#apks[@]}" -eq 1
-            cp "${apks[0]}" build/ci/native25-delivery/FS-Mesajlasma-34.32-Native25.apk
-            (cd build/ci/native25-delivery && sha256sum FS-Mesajlasma-34.32-Native25.apk > SHA256SUMS.txt)
+            cp "${apks[0]}" build/ci/native26-delivery/FS-Mesajlasma-34.32-Native26.apk
+            (cd build/ci/native26-delivery && sha256sum FS-Mesajlasma-34.32-Native26.apk > SHA256SUMS.txt)
           no_output_timeout: 20m
       - store_artifacts:
           path: build/ci/signed
           destination: signed-device-test-candidate
       - store_artifacts:
-          path: build/ci/native25-delivery
-          destination: Native25-APK
+          path: build/ci/native26-delivery
+          destination: Native26-APK
 workflows:
   fs-34-32-final-candidate:
     jobs:

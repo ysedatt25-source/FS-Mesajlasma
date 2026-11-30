@@ -8,5 +8,8 @@ final class AudioFeedbackPolicy {
     static boolean vibration(int mode, boolean interruptionsAllowed, boolean wanted) {
         return (mode == 1 || mode == 2) && interruptionsAllowed && wanted;
     }
+    static boolean stopCall(String active, String expected, boolean visible) {
+        return active != null && !active.isEmpty() && (active.equals(expected) || !visible);
+    }
     private AudioFeedbackPolicy() {}
 }

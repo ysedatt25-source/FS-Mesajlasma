@@ -33,7 +33,7 @@ final class AudioDiagnostics {
         AudioManager a=c.getSystemService(AudioManager.class);
         NotificationManager n=c.getSystemService(NotificationManager.class);
         PowerManager p=c.getSystemService(PowerManager.class);
-        StringBuilder b=new StringBuilder("FS ses tanılama / Native25\nAndroid API: "+Build.VERSION.SDK_INT+"\n");
+        StringBuilder b=new StringBuilder("FS ses tanılama / Native26\nAndroid API: "+Build.VERSION.SDK_INT+"\n");
         b.append("Telefon zil modu: ").append(a.getRingerMode()).append(" (0=sessiz, 1=titreşim, 2=sesli)\n");
         b.append("Zil ses seviyesi: ").append(a.getStreamVolume(AudioManager.STREAM_RING)).append('/').append(a.getStreamMaxVolume(AudioManager.STREAM_RING)).append('\n');
         b.append("Ses yönlendirme modu: ").append(a.getMode()).append('\n');
@@ -65,7 +65,7 @@ final class AudioDiagnostics {
         tv.setText(snapshot);tv.setTextIsSelectable(true);tv.setPadding(24,16,24,16);sc.addView(tv);
         new AlertDialog.Builder(a).setTitle("Ses ve çağrı tanılama").setView(sc)
           .setPositiveButton("Raporu kopyala",(d,w)->a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("FS ses tanılama",snapshot)))
-          .setNeutralButton("Mesaj sesini dene",(d,w)->MessageSendFeedback.play(a))
+          .setNeutralButton("Mesaj sesini dene",(d,w)->AudioCenter.sent(a))
           .setNegativeButton("Kapat",null).show();
     }
     private AudioDiagnostics(){}

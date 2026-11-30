@@ -121,7 +121,8 @@ commands:
 jobs:
   regression-tests:
     docker:
-      - image: cimg/android:2026.11.1-node
+      # Browser system libraries are baked into this published image; no runtime apt needed.
+      - image: cimg/android:2026.08.1-browsers
     resource_class: large
     working_directory: ~/fs-release
     steps:
@@ -141,15 +142,22 @@ jobs:
               echo "Dependency installation failed after three attempts: $*" >&2
               return 1
             }
-            export DEBIAN_FRONTEND=noninteractive
-            retry timeout 4m sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-            retry timeout 5m sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y python3-venv
-            python3 -m venv .venv
+            # Never use apt here. Bootstrap an isolated environment from PyPI if ensurepip is absent.
+            if ! python3 -m venv .venv; then
+              rm -rf .venv
+              python3 -m venv --without-pip .venv
+              wheel="$(python3 /tmp/fs-repository/Native24/bootstrap_pip.py)"
+              PYTHONPATH="$wheel" .venv/bin/python -m pip install --no-index "$wheel"
+            fi
             . .venv/bin/activate
             retry timeout 6m python -m pip install --timeout 30 --retries 2 -r server/requirements.txt playwright==1.57.0
             retry timeout 6m npm ci --no-audit --no-fund --loglevel=info --fetch-retries=2 --fetch-timeout=60000
             export PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=120000
-            retry timeout 8m python -m playwright install --with-deps chromium
+            retry timeout 8m python -m playwright install chromium
+            # Prove the exact downloaded browser and its shared libraries actually work.
+            python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=True, executable_path=p.chromium.executable_path, args=["--no-sandbox"]); print("Chromium smoke test:",b.version); b.close(); p.stop()'
+            javac -version
+            node --version
       - run:
           name: All regression suites (collect all failures; block APK on any failure)
           command: |

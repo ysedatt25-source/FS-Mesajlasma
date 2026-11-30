@@ -128,10 +128,114 @@ replace_once(media_editor,
     c.fillText(item.emoji,item.x*canvas.width,item.y*canvas.height);
    }''')
 
+# Native26: direct-call dock has one explicit bottom anchor, independent of video/header flow.
+# Keep the dedicated Bluetooth toggle; the separate audio-route menu is not another Bluetooth toggle.
+replace_once(app,
+    '["speaker", callAudioIcon(audio.route), callAudioLabel(audio.route), audio.route==="speaker"?"on":"", audio.route==="speaker"],',
+    '["speaker", audio.route==="bluetooth"?"speaker":callAudioIcon(audio.route), audio.route==="bluetooth"?"Ses çıkışı":callAudioLabel(audio.route), audio.route==="speaker"?"on":"", audio.route==="speaker"],')
+replace_once(app,
+    'const label=bt?"Bluetooth":callAudioLabel(info.route);',
+    'const label=bt?"Bluetooth":info.route==="bluetooth"?"Ses çıkışı":callAudioLabel(info.route);')
+replace_once(app,
+    'bt?"bluetooth":callAudioIcon(info.route),label',
+    'bt?"bluetooth":info.route==="bluetooth"?"speaker":callAudioIcon(info.route),label')
+style = root / "web/style.css"
+dock_css = """
+/* Native26 direct-call dock: the call surface, not header flex/grid, owns the anchor. */
+#app .call.fs-premium.fs-direct-call {
+  --fs-bottom-dock: 88px;
+  position:relative;
+  box-sizing:border-box;
+  min-height:0;
+  isolation:isolate;
+}
+#app .call.fs-premium.fs-direct-call > .controls {
+  position:absolute !important;
+  inset:auto max(8px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)) !important;
+  transform:none !important;
+  margin:0 auto !important;
+  width:auto !important;
+  max-width:540px;
+  min-height:0;
+  display:flex !important;
+  flex-direction:row;
+  flex-wrap:nowrap;
+  justify-content:center;
+  align-items:center;
+  gap:clamp(4px,1.4vw,10px);
+  padding:8px 4px;
+  box-sizing:border-box;
+  z-index:12;
+  background:#101a20d9;
+  border:1px solid #ffffff20;
+  border-radius:26px;
+}
+#app .call.fs-premium.fs-direct-call > .controls > .control {
+  flex:1 1 0;
+  min-width:0;
+  max-width:74px;
+  width:auto;
+  margin:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+}
+#app .call.fs-premium.fs-direct-call > .controls > .control > button {
+  box-sizing:border-box;
+  width:clamp(44px,11vw,58px);
+  height:clamp(44px,11vw,58px);
+  min-width:44px;
+  min-height:44px;
+}
+#app .call.fs-premium.fs-direct-call > .controls > .control > span {
+  display:none;
+}
+#app .call.fs-premium.fs-direct-call > .controls.hidden-controls {
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+}
+#app .call.fs-premium.fs-direct-call:not(.fs-video-live) > .person {
+  margin-bottom:calc(var(--fs-bottom-dock) + env(safe-area-inset-bottom));
+}
+#app .call.fs-premium.fs-direct-call > header {
+  z-index:13;
+}
+#app .call.fs-premium.fs-direct-call video.local {
+  bottom:calc(var(--fs-bottom-dock) + max(12px,env(safe-area-inset-bottom)));
+}
+@media(max-width:335px) {
+  #app .call.fs-premium.fs-direct-call {--fs-bottom-dock:136px;}
+  #app .call.fs-premium.fs-direct-call > .controls {
+    display:grid !important;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:6px;
+  }
+  #app .call.fs-premium.fs-direct-call > .controls > .control {
+    width:100%;max-width:none;
+    grid-row:auto;grid-column:auto;
+  }
+}
+@media(orientation:landscape) and (max-height:500px) {
+  #app .call.fs-premium.fs-direct-call {--fs-bottom-dock:70px;}
+  #app .call.fs-premium.fs-direct-call > .controls {padding:5px 4px;}
+  #app .call.fs-premium.fs-direct-call > .controls > .control > button {width:44px;height:44px;}
+}
+"""
+with style.open("a",encoding="utf-8") as f:
+    f.write("\n"+dock_css)
+# Strengthen the existing real-template browser regression: it must actually be at the bottom
+# and not merely fit somewhere inside the call screen (the previous test missed this defect).
+dock_test = root / "tests/test_madde10_call_screen_browser.py"
+replace_once(dock_test,
+    "return {fits:dock.left",
+    "return {bottomAnchored:dock.bottom>=r.bottom-40&&dock.top>r.top+r.height*.5,headerSeparate:dock.top>=c.querySelector('header').getBoundingClientRect().bottom,distinctBluetooth:[...c.querySelectorAll('.control button')].filter(b=>b.getAttribute('aria-label')==='Bluetooth').length<=1,fits:dock.left")
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test)}
 seen = set()
 out = []
 for line in lines:

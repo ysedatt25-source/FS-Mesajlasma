@@ -404,10 +404,85 @@ replace_once(presentation_test,
     'assert.equal(local.srcObject,stream);});',
     'assert.equal(local.srcObject,stream);assert.equal(nodes["#fs-call-audio-owner"],sink);assert.equal(sink.srcObject,peer);c.remote=null;vm.runInContext("attachVideo()",context);assert.equal(nodes["#fs-call-audio-owner"],undefined);assert.equal(sink.srcObject,null);assert.equal(sink.paused,true);});')
 
+# Native27: receiving a verified call does not require opening the calculator or WebView.
+# Preserve the Android notification and server invitation when the user only locks/minimizes.
+# Logout, explicit decline, unavailable state and accepted/active call cleanup stay unchanged.
+replace_once(activity,
+    'if(resumed&&!callAudioActive){stopRingtonePreview();CallAlert.post(MainActivity.this,id,45000,video,false,silent);}',
+    'if(!callAudioActive&&!isFinishing()&&!isDestroyed()){stopRingtonePreview();CallAlert.post(MainActivity.this,id,45000,video,true,silent);}')
+replace_once(app,
+    'cleanup(()=>outgoingRingback.stop());cleanup(()=>callRingtones.stop());cleanup(()=>{if(state.call?.incoming)window.FSNative?.dismissCallRingtone?.(state.call.callId)});',
+    '''const retainNativeIncoming=!!(state.call?.incoming&&!state.call.accepting&&state.call.callId&&state.settings?.available!==false&&typeof window.FSNative?.presentIncomingCall==="function");
+  cleanup(()=>outgoingRingback.stop());cleanup(()=>callRingtones.stop());cleanup(()=>{if(state.call?.incoming&&!retainNativeIncoming)window.FSNative?.dismissCallRingtone?.(state.call.callId)});''')
+replace_once(app,
+    'if(state.call){const c=state.call;try{if(state.socket?.readyState===1)state.socket.send(JSON.stringify({type:c.group?"group-call-leave":"hangup",room:c.room.id,...(c.callId?{callId:c.callId}:{})}))}',
+    'if(state.call){const c=state.call;try{if(!retainNativeIncoming&&state.socket?.readyState===1)state.socket.send(JSON.stringify({type:c.group?"group-call-leave":"hangup",room:c.room.id,...(c.callId?{callId:c.callId}:{})}))}')
+# Existing native notification can be updated to fullscreen without restarting audio.
+# FCM may race a foreground WebView notification; retain the same call and original timeout.
+replace_once(alert,
+    'if(current(c,id))return true; // poll + push must not re-ring the same invitation',
+    '''if(current(c,id)){
+   if(fullScreen&&visible(c,id)&&canFullScreen(manager))try{
+    for(android.service.notification.StatusBarNotification active:manager.getActiveNotifications()){
+     if(active.getId()!=11||active.getTag()!=null)continue;
+     Notification old=active.getNotification();
+     NotificationChannel actual=manager.getNotificationChannel(old.getChannelId());
+     if(old.fullScreenIntent==null&&actual!=null&&actual.getImportance()>=NotificationManager.IMPORTANCE_HIGH){
+      PendingIntent open=PendingIntent.getActivity(c,0,intent(c,IncomingCallActivity.class,id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+      long left=Math.min(prefs(c).getLong("until",0)-SystemClock.elapsedRealtime(),prefs(c).getLong("wallUntil",0)-System.currentTimeMillis());
+      if(left>0)manager.notify(11,Notification.Builder.recoverBuilder(c,old).setOnlyAlertOnce(true).setFullScreenIntent(open,true).setTimeoutAfter(left).build());
+     }
+     break;
+    }
+   }catch(RuntimeException e){AudioDiagnostics.event(c,"CALL: fullscreen promotion unavailable "+e.getClass().getSimpleName());}
+   return true; // never restart the ringtone or resurrect a dismissed invitation
+  }''')
+# Explicitly report FCM registration and rejection stages without identifiers or tokens.
+replace_once(push,
+    'Session before=session(this,false);if(before==null||!before.binding.equals(data.get("binding")))return;',
+    'Session before=session(this,false);if(before==null||!before.binding.equals(data.get("binding"))){AudioDiagnostics.event(this,"FCM: no matching enabled device registration");return;}')
+# Test the same lock decision in the real generated application, including old bridge, unavailable
+# and accepting calls. Verify the foreground bridge no longer drops paused WebView calls.
+
+locked_call_test=root/"tests/native27-locked-call.test.mjs"
+locked_call_test.write_text('''import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import {readFileSync} from "node:fs";
+const src=readFileSync(new URL("../web/app.js",import.meta.url),"utf8");
+const lock=src.slice(src.indexOf("function showLock() {"),src.indexOf("async function unlock("));
+const policy=lock.match(/const retainNativeIncoming=.*?;/)[0];
+const cleanup=lock.match(/cleanup\\(\\(\\)=>\\{if\\(state.call\\?\\.incoming&&!retainNativeIncoming\\).*?\\}\\);/)[0];
+const hangup=lock.match(/if\\(!retainNativeIncoming&&state.socket\\?\\.readyState===1\\)state.socket.send\\(JSON.stringify\\(\\{type:c.group\\?"group-call-leave":"hangup".*?\\}\\)\\)/)[0];
+test("calculator lock preserves only waiting native invitations while availability is enabled",()=>{
+ for(const [available,bridge,incoming,accepting,id,keep] of [
+  [true,true,true,false,"id",true],[false,true,true,false,"id",false],
+  [true,false,true,false,"id",false],[true,true,true,true,"id",false],
+  [true,true,false,false,"id",false],[true,true,true,false,null,false]]){
+  const events=[];const call={incoming,accepting,callId:id,room:{id:"room"}};
+  const state={call,settings:{available},socket:{readyState:1,send:()=>events.push("hangup")}};
+  const native={dismissCallRingtone:()=>events.push("dismiss")};if(bridge)native.presentIncomingCall=()=>{};
+  const result=vm.runInNewContext(policy+"\\n"+cleanup+"\\nconst c=state.call;"+hangup+";retainNativeIncoming",{
+   state,window:{FSNative:native},cleanup:fn=>fn()});
+  assert.equal(result,keep);
+  assert.equal(events.includes("hangup"),!keep);
+  assert.equal(events.includes("dismiss"),incoming&&!keep);
+ }
+});
+test("native ringing is not dependent on WebView focus; calculator still revokes access",()=>{
+ const java=readFileSync(new URL("../android/app/src/main/java/com/fs/mesajlasma/MainActivity.java",import.meta.url),"utf8");
+ const call=java.slice(java.indexOf("public void presentIncomingCall("),java.indexOf("public void previewCallRingtone("));
+ assert.match(call,/CallAlert\\.post\\(MainActivity.this,id,45000,video,true,silent\\)/);
+ assert.doesNotMatch(call,/if\\(resumed&&/);
+ assert.match(lock,/access\\.lock\\(\\)/);
+ assert.match(lock,/state\\.socket=null/);
+});
+''',encoding="utf-8")
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones, preview_test, channel_test, audio_ui_test, presentation_test)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones, preview_test, channel_test, audio_ui_test, presentation_test, locked_call_test)}
 seen = set()
 out = []
 for line in lines:

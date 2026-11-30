@@ -73,6 +73,10 @@ commands:
             gzip -dc /tmp/fs-repository/Native21-layout-fix.patch.gz > /tmp/native21-layout-fix.patch
             git apply --check /tmp/native21-layout-fix.patch
             git apply /tmp/native21-layout-fix.patch
+            printf '%s  %s\n' d7cb7ce98caac9103452ee4868fe413f3b0958ae0ef1fa9b87248b2c5dea3b40 /tmp/fs-repository/Native21-call-camera.patch.gz | sha256sum -c -
+            gzip -dc /tmp/fs-repository/Native21-call-camera.patch.gz > /tmp/native21-call-camera.patch
+            git apply --check /tmp/native21-call-camera.patch
+            git apply /tmp/native21-call-camera.patch
             # Restore exact animation assets from existing verified releases.
             release_base="https://github.com/ysedatt25-source/FS-Mesajlasma/releases/download/v34.32-dev.1"
             mkdir -p /tmp/fs-emoji-v4

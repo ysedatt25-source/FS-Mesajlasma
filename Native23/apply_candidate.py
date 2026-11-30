@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the Native23 ringing candidate after the pinned Native22 source is verified.
+"""Apply the Native26 unified audio candidate after the pinned Native22 source is verified.
 Abort on any unexpected source shape; do not overwrite unrelated changes."""
 from pathlib import Path
 import hashlib
@@ -11,22 +11,22 @@ root = Path(".")
 base = root / "android/app/src/main"
 alert = base / "java/com/fs/mesajlasma/CallAlert.java"
 manifest = base / "AndroidManifest.xml"
-service = base / "java/com/fs/mesajlasma/NativeCallRingService.java"
+service = base / "java/com/fs/mesajlasma/AudioCenter.java"
 def replace_once(path, old, new):
     s = path.read_text(encoding="utf-8")
     if s.count(old) != 1:
         raise SystemExit(f"Unexpected source anchor in {path}: {old}")
     path.write_text(s.replace(old, new, 1), encoding="utf-8")
 replace_once(alert, "manager.notify(11,notification);",
-    "if(!NativeCallRingService.offer(c,id,remaining,selected,notification)){AudioDiagnostics.event(c,\"CALL: posting system notification fallback\");manager.notify(11,notification);}")
+    "if(!AudioCenter.present(c,id,remaining,selected,notification,silent)){clear(c);return false;}")
 replace_once(manifest, "<application", '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>\n  <application')
-replace_once(manifest, "</application>", '''<service android:name=".NativeCallRingService" android:exported="false" android:foregroundServiceType="specialUse">
+replace_once(manifest, "</application>", '''<service android:name=".AudioCenter" android:exported="false" android:foregroundServiceType="specialUse">
     <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Incoming VoIP ringing until answer, decline or timeout"/>
   </service>
   </application>''')
 if service.exists():
-    raise SystemExit("Unexpected existing NativeCallRingService")
-service.write_bytes(Path("/tmp/fs-repository/Native23/NativeCallRingService.java").read_bytes())
+    raise SystemExit("Unexpected existing AudioCenter")
+service.write_bytes(Path("/tmp/fs-repository/Native26/AudioCenter.java").read_bytes())
 # Trace failure boundaries without logging account, token, call ID or caller data.
 push = root / "android/app/src/push/java/com/fs/mesajlasma/FirebasePush.java"
 replace_once(push, '   JSONObject call=result.optJSONObject("ringing");',
@@ -48,19 +48,21 @@ replace_once(push,
 
 # Distinguish server/bridge dismissal from the service timeout. Keep lifecycle state unchanged.
 replace_once(alert, "static synchronized void dismiss(Context c){",
-    'static synchronized void dismiss(Context c){AudioDiagnostics.event(c,"CALL: dismiss requested");')
+    'static synchronized void dismiss(Context c){AudioCenter.stopCall(c,currentId(c));AudioDiagnostics.event(c,"CALL: dismiss requested");')
 replace_once(alert, "static synchronized void clear(Context c){",
-    'static synchronized void clear(Context c){AudioDiagnostics.event(c,"CALL: clear requested");')
-# Native24: install the shared audio policy and Android send feedback.
+    'static synchronized void clear(Context c){AudioCenter.stopCall(c,currentId(c));AudioDiagnostics.event(c,"CALL: clear requested");')
+# Native26: retain the pure shared policy, but do not install any of the old playback classes.
+replace_once(alert, "CallAlertReceipt.send(c,id,status);", 'CallAlertReceipt.send(c,id,"displayed");')
 java_dir = base / "java/com/fs/mesajlasma"
 policy = java_dir / "AudioFeedbackPolicy.java"
-feedback = java_dir / "MessageSendFeedback.java"
-for target in (policy, feedback):
+for target in (policy,):
     if target.exists():
         raise SystemExit(f"Unexpected existing {target}")
     target.write_bytes((Path("/tmp/fs-repository/Native24") / target.name).read_bytes())
 diagnostics = java_dir / "AudioDiagnostics.java"
-diagnostics.write_bytes(Path("/tmp/fs-repository/Native25/AudioDiagnostics.java").read_bytes())
+diagnostics.write_bytes(Path("/tmp/fs-repository/Native26/AudioDiagnostics.java").read_bytes())
+message_notice = java_dir / "MessageNotice.java"
+replace_once(message_notice, "n.notify(TAG+room,20,b.build());", "AudioCenter.messageNotice(c,TAG+room,20,b.build());")
 # Original brief two-tone PCM, no externally licensed sound.
 tone = base / "res/raw/fs_message_sent.wav"
 rate=22050
@@ -77,7 +79,7 @@ activity = java_dir / "MainActivity.java"
 replace_once(activity,
     '@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}',
     '''@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}
-  @JavascriptInterface public void messageSendSound(){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){AudioDiagnostics.event(MainActivity.this,"MESSAGE: bridge invoked");MessageSendFeedback.play(MainActivity.this);}});}
+  @JavascriptInterface public void messageSendSound(){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){AudioDiagnostics.event(MainActivity.this,"MESSAGE: bridge invoked");AudioCenter.sent(MainActivity.this);}});}
   @JavascriptInterface public void showAudioDiagnostics(){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())AudioDiagnostics.show(MainActivity.this);});}''')
 app = root / "web/app.js"
 # Only a newly created message (HTTP 201), never a failed request, GET, edit,
@@ -124,7 +126,7 @@ replace_once(media_editor,
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, feedback, activity, app, media_editor, diagnostics, tone)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice)}
 seen = set()
 out = []
 for line in lines:
@@ -140,4 +142,4 @@ for key,p in changed.items():
     if key not in seen:
         out.append(hashlib.sha256(p.read_bytes()).hexdigest() + "  " + key)
 hashes.write_text("\n".join(out)+"\n",encoding="utf-8")
-print("Native25 candidate: audited sound lifecycle, single notification owner and local diagnostics integrated.")
+print("Native26 candidate: unified call and message audio center integrated; legacy playback classes not installed.")

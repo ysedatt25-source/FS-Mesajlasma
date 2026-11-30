@@ -13,7 +13,7 @@ import android.os.*;
 public final class AudioCenter extends Service {
     private static final int NOTICE=11;
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
-    private static final int NONE=0, SENT=1, RING=2;
+    private static final int NONE=0, SENT=1, RING=2, PREVIEW=3;
     private static MediaPlayer player;
     private static int owner=NONE;
     private static boolean prepared;
@@ -67,13 +67,17 @@ public final class AudioCenter extends Service {
         releasePlayer();
         MediaPlayer p=new MediaPlayer();player=p;owner=kind;
         try{
-            p.setAudioAttributes(ringtoneAttributes());
+            p.setAudioAttributes(kind==PREVIEW?new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build():ringtoneAttributes());
             if(kind==RING)p.setWakeMode(c,PowerManager.PARTIAL_WAKE_LOCK);
             p.setDataSource(c,uri);p.setLooping(loop);
             p.setOnPreparedListener(ready->{
                 if(player!=ready)return;
                 if(kind==RING&&!CallAlert.visible(c,ringingId)){releasePlayer();return;}
-                try{prepared=true;ready.start();log(c,kind==RING?"CALL: player started":"MESSAGE: player started");}
+                try{
+                    if(kind==PREVIEW&&!CallAlert.currentId(c).isEmpty()&&CallAlert.visible(c,CallAlert.currentId(c))){releasePlayer();return;}
+                    prepared=true;ready.start();log(c,kind==RING?"CALL: player started":kind==PREVIEW?"PREVIEW: player started":"MESSAGE: player started");
+                    if(kind==PREVIEW)MAIN.postDelayed(()->{if(player==ready&&owner==PREVIEW)releasePlayer();},30000);
+                }
                 catch(RuntimeException e){log(c,"AUDIO: start error "+e.getClass().getSimpleName());releasePlayer();}
             });
             p.setOnErrorListener((failed,what,extra)->{
@@ -84,6 +88,22 @@ public final class AudioCenter extends Service {
             prepareDeadline=SystemClock.elapsedRealtime()+3000;
             p.prepareAsync();
         }catch(Exception e){log(c,"AUDIO: data source error "+e.getClass().getSimpleName());releasePlayer();}
+    }
+    static void stopPreview(){
+        if(Looper.myLooper()==Looper.getMainLooper())releasePlayer(PREVIEW);
+        else MAIN.post(()->releasePlayer(PREVIEW));
+    }
+    static void preview(Context context,String selection){
+        Context c=context.getApplicationContext();
+        MAIN.post(()->{
+            String pending=CallAlert.currentId(c);
+            if(owner==RING||!pending.isEmpty()&&CallAlert.visible(c,pending)||!CallRingtones.valid(selection))return;
+            Uri uri=CallRingtones.sound(c,selection);
+            if(uri!=null)play(c,uri,PREVIEW,true);
+            else log(c,"PREVIEW: selected ringtone unavailable");
+            MediaPlayer expected=player;
+            MAIN.postDelayed(()->{if(player==expected&&owner==PREVIEW&&!prepared)releasePlayer();},3500);
+        });
     }
     static void sent(Context context){
         Context c=context.getApplicationContext();
@@ -111,6 +131,7 @@ public final class AudioCenter extends Service {
         if(remaining<=0||!n.areNotificationsEnabled()||policy==null||policy.getImportance()==NotificationManager.IMPORTANCE_NONE){
             log(c,"CALL: notifications disabled or expired");return false;
         }
+        stopPreview();
         if(policy.getImportance()<NotificationManager.IMPORTANCE_DEFAULT){
             n.notify(NOTICE,original);log(c,"CALL: low importance system notice");return true;
         }

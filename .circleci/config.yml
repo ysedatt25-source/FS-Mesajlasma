@@ -165,6 +165,8 @@ jobs:
             export FS_CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
             python /tmp/fs-repository/Native24/test_audio_feedback.py
             python /tmp/fs-repository/Native26/test_persistent_call_audio.py
+            # Fail early on camera/audio integration, before the long full regression.
+            node --test tests/call-video-presentation.test.mjs tests/stage06-call.test.mjs
             python tools/ci_verify.py
             python tools/ci_source_identity.py record-tests
           no_output_timeout: 20m

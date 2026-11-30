@@ -59,10 +59,28 @@ new = '''  checkRequest();
 async function keyFor(peer)'''
 replace_once(app, old, new)
 
+# Story sticker rendering must not depend on the host's emoji font color support.
+# Keep the original pixel regression unchanged; fix production preview and export together.
+media_editor = root / "web/media-editor.js"
+replace_once(media_editor,
+    "c.fillText(item.emoji,item.x*canvas.width,item.y*canvas.height);",
+    '''if(item.emoji==='❤️'||item.emoji==='❤'){
+    c.save();c.translate(item.x*canvas.width,item.y*canvas.height);c.scale(font,font);
+    const fill=c.createLinearGradient(0,-.45,0,.45);fill.addColorStop(0,'#ff5268');fill.addColorStop(1,'#d91635');
+    c.fillStyle=fill;c.beginPath();c.moveTo(0,.43);
+    c.bezierCurveTo(-.12,.30,-.49,.08,-.49,-.18);
+    c.bezierCurveTo(-.49,-.46,-.17,-.54,0,-.29);
+    c.bezierCurveTo(.17,-.54,.49,-.46,.49,-.18);
+    c.bezierCurveTo(.49,.08,.12,.30,0,.43);c.closePath();c.fill();c.restore();
+   }else{
+    c.font=font+'px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
+    c.fillText(item.emoji,item.x*canvas.width,item.y*canvas.height);
+   }''')
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, feedback, activity, app)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, feedback, activity, app, media_editor)}
 seen = set()
 out = []
 for line in lines:

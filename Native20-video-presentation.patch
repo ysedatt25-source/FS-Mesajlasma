@@ -1,0 +1,169 @@
+diff --git a/FS-FINAL-SHA256.txt b/FS-FINAL-SHA256.txt
+index db88a0e..20c2c57 100644
+--- a/FS-FINAL-SHA256.txt
++++ b/FS-FINAL-SHA256.txt
+@@ -1030,7 +1030,7 @@ e716d19e8982662edac7d8269345bd36e67eb28ece30fa6219147fa87b722304  tests/benchmar
+ dd77fa17f3c4f9a167aaab458bde2fba8db81f719256365c631236c67336c49b  tests/call-extras.test.mjs
+ dbbdb54390529d7a2aa4c603d5b061f1e0afa70ff5cdbe747c3919883c0fbac1  tests/call-history-card.test.mjs
+ eefe43cabb8a70b22bb4e9a01ad6890d146dfc1f36ef51b681758707b2bda4a2  tests/call-notification-bridge.test.mjs
+-74ea2dbda8820e98e2c5d1b6dbb22d807d26ecbf34b42cae0194b8c73e9a2fe8  tests/call-quality.test.mjs
++1306caac92405e89c330116f38888d711df406abaf5a95c73ab1d92467976024  tests/call-quality.test.mjs
+ f78fc6ecb32fe59133066038a9da425fff3aa0f79099360f1c2e0b68a6eb1ec9  tests/call-recovery.test.mjs
+ b5e1f53e104c89065065ccb799e7808c90dbbb402803f8c99ce738b960a574d1  tests/call-ringtones.test.mjs
+ 447d82ca03483dcb9cba43b510ab9ab7d837d4f7455c9d90952382eddfbc4bda  tests/call-verification.test.mjs
+@@ -1190,7 +1190,7 @@ bd4651f57068e2eec4e4d05f9604c296e2b547b837be085bfa2bdb96cbf2d38b  tests/test_inc
+ 6d768b7dd6fbfd2e9cc7830423c8af14fd3df1cf7e4697318b6623f391c773ad  tests/test_latest_button_dom.py
+ 59eb181256f9699564b6bef1c1b70e727045a00a17e9dd87494007ab4c2b60e0  tests/test_legacy_account_upgrade.py
+ a721decd2dfac21ac8bcef588c3e1f6434c6dc875369552489eb51a5146efed3  tests/test_madde09_layout_browser.py
+-82e0ec93712e67627d4d7cfd125bb8f6d1ed8f8163bf628c1d0f76ea270c3a6f  tests/test_madde10_call_screen_browser.py
++8272d90a2abf1ed0a79f33c19d7625aa58c613413c683f522a77d563709c1717  tests/test_madde10_call_screen_browser.py
+ 5bf78c41b5c10944b17791e682e14bd4380f0bcb83771bb70b5e6a3368b34c11  tests/test_madde12_browser.py
+ ecf6f3c05a32664e80236719d36b8b54f6c8e6a03fb3e018aa18a40f774ca508  tests/test_madde13_ui_browser.py
+ 316c41f527cc86d020ea5723a3bbd8be317856364c809822b596f7671a681932  tests/test_madde15_pip_browser.py
+@@ -1306,7 +1306,7 @@ c83bb28321307e21da3ba6943eadbf56b8619ae11d14b68b48cc1dab675d119d  web/admin-trus
+ cec9fefe444daa21b675ac86565b616da09ef177e87a2e77a9798bc843a1d11c  web/album-download.js
+ e2727e15c524330b70b6f4992e4bb4664b0826314e377adbc1015da5475d15db  web/album-viewer.js
+ 7ec17fcc9f65d2c0ab04fb1d5f001c8971f7e693b3d65a237111d14996620b42  web/app-performance.js
+-e94605cb781fa5f5b267089e906af77440fccefaef2ca8560ec9192782c0f3e1  web/app.js
++510107a479c0e212faad8ffc3e9a83863af13a6cf473c0ff44bfac3e73ba1503  web/app.js
+ 97c487bb25955e08ed50013171312fcfd3c69afd964cf1532a4af28331fcde8b  web/attachment-menu.js
+ 9d5c18c85007baa9bc274d30eeabd7e6c592dae835e134615447c117674fe196  web/audio-continuity.js
+ 4c621d89228b244dca9e006b73a3ab65d104aa3acf78437fd8ba969a969b6181  web/calculator-ui.js
+@@ -1317,7 +1317,7 @@ d63e9b5a7468ed2b1ef0d61b87fb6dfffc0aa030b3f61beea43b62d6a8e017c9  web/calculator
+ 86000c329a6b69e62c59457ab5f6b92395604f4a0940cf6366432831eb1f3fe3  web/call-extras.js
+ 8179df4a64a153d80e1fcfd24aed4149b6a925be51c081cd94c865e9e47e3179  web/call-history-card.js
+ fb479a56c2626580c52df029e19876b6eaf71baa25796f9ecebfb80d994b0c0a  web/call-prelude.js
+-c76509c8d955cfd4b3cdd723f9dce5a94458fb702e45712ace74ae1f4f3029e1  web/call-quality.js
++430f944089247fc64e7452f2394ba04341884eaf65734ae8722d22f02cdc8a80  web/call-quality.js
+ 78023668c0f73bc14d4eb33644289fba231d6e2d8f69f3273e3150e048fd30ed  web/call-recovery.js
+ 9b04e3faf2a56c127e444f7da22b38ec69f6359a2c98d6d437f1b3b47bde3d25  web/call-ringtones.js
+ a50944d3429f77afb6149f9908331fedb91fe9a4a29da74185515a10fe69af17  web/call-verification.js
+@@ -5157,7 +5157,7 @@ cd38aeeb611c189ac5d0f837676be2a10ded18ce094c20e06de3c2ea3c9cff50  web/message-st
+ 6aec7d290c8c6836ce4caa8d5d478d4c6dba4ca716131f215118adbc2bfaf5e0  web/payload.js
+ 9e1dbb39ca5d8f9727c8c8b30f5038c9d8cb728f100cd1ca93854c0ea44e12f6  web/photo-gestures.js
+ ecefd899e0071e5c6d3385fe4b3f6ed7d191ad61bcc1fad23247184cbac6173b  web/photo-preview.js
+-bf332e781f8f17aff134c7bf27e706453d3af33eef43ccb7e579c2b7ddc2283f  web/polish.css
++41aecd57910c7bae6384fd681e6886a1ef9529c7b64b12bdbc12ef7c6ec84196  web/polish.css
+ b764bf750357939b507c5635367fb2232554ef62023310a65e2c7a28e06fc048  web/premium-orchid.svg
+ ea54f8bab8926586b62f264a8adc58c77aec3e1146321f4e7a5fcd9940b8192b  web/privacy-policy.js
+ b3d99adee8b6e5aba1ff32cdab49bb845d6c363d6fb29f3ed29896875fcf0d37  web/profile-avatars.js
+@@ -5210,3 +5210,4 @@ d0045305973611a7d98c672ca1660299f4e5fa54c690bb00148ef8ac0fe611e8  web/view-once.
+ d91c9f7c1a2a7ddad59662e1bbc4630ec9c69a55bd73de286bad3caa3f4d8e30  web/voice-recorder.js
+ 169a64d2c9c8bb2bca525f5deebee64c5a8d7abfdf7e9d3e3d069b4e1f715d34  web/voice-transform-dsp.js
+ c50b2eb306a0a3679178e23f2e447d741f9d1e88e77ca61b31a465e49e907ed5  web/voice-transform-worklet.js
++34d667a3c4697feaafccef43be09b5330d4908baa4da934887f487d8ec2f32b1  tests/call-video-presentation.test.mjs
+diff --git a/tests/call-quality.test.mjs b/tests/call-quality.test.mjs
+index 422a48e..a91b43c 100644
+--- a/tests/call-quality.test.mjs
++++ b/tests/call-quality.test.mjs
+@@ -53,3 +53,8 @@ test('high RTT with actual video loss is handled even if bitrate estimate is hig
+  const f=fixture(),q=createCallQuality();const s=stats(8000000,[{id:'remote-v',type:'remote-inbound-rtp',kind:'video',fractionLost:.06}]);s.get('active').currentRoundTripTime=.9;f.set(s);await q.sample(f.pc);assert.equal((await q.sample(f.pc)).mode,'balanced');
+ });
+ test('measured transmitted and received frame size, FPS and actual byte rate',()=>{const base=[{id:'out',type:'outbound-rtp',kind:'video',frameWidth:1920,frameHeight:1080,framesPerSecond:28,bytesSent:1000,timestamp:1000},{id:'in',type:'inbound-rtp',kind:'video',framesDecoded:60,frameWidth:1280,frameHeight:720,framesPerSecond:24}];const first=readCallStats(new Map(base.map(x=>[x.id,x])));assert.equal(first.sendBitrate,null);base[0]={...base[0],bytesSent:251000,timestamp:2000};const second=readCallStats(new Map(base.map(x=>[x.id,x])),first.next);assert.deepEqual(second.localSize,{width:1920,height:1080});assert.deepEqual(second.remoteSize,{width:1280,height:720});assert.equal(second.outgoingFps,28);assert.equal(second.receiveFps,24);assert.equal(second.sendBitrate,2000000);base[0]={...base[0],bytesSent:20,timestamp:3000};assert.equal(readCallStats(new Map(base.map(x=>[x.id,x])),second.next).sendBitrate,null);});
++
++test('portrait capture requests portrait Full HD without stretching a landscape frame',()=>{
++ const p=videoCaptureConstraints({portrait:true});assert.equal(p.width.ideal,1080);assert.equal(p.height.ideal,1920);
++ const l=videoCaptureConstraints({portrait:false});assert.equal(l.width.ideal,1920);assert.equal(l.height.ideal,1080);
++});
+diff --git a/tests/call-video-presentation.test.mjs b/tests/call-video-presentation.test.mjs
+new file mode 100644
+index 0000000..829f9d6
+--- /dev/null
++++ b/tests/call-video-presentation.test.mjs
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import vm from 'node:vm';
++const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
++const source=app.slice(app.indexOf('function attachVideo()'),app.indexOf('function callElapsedLabel('));
++function fixture(){
++ let facing='user';
++ const stream={getVideoTracks:()=>[{getSettings:()=>({facingMode:facing})}]},remoteStream={};
++ const els=Object.fromEntries(['#local-video','#remote-video'].map(id=>[id,{tagName:'VIDEO',style:{},paused:false,srcObject:null}]));
++ const c={stream,remote:remoteStream,video:true,extras:{mode:'camera',remote:'camera',facing:'user'}};
++ const ctx={state:{call:c,page:'call'},isLocked:()=>false,$:s=>els[s]};vm.createContext(ctx);vm.runInContext(source,ctx);
++ return {c,els,draw:()=>ctx.attachVideo(),rear:()=>{facing='environment';c.extras.facing=facing}};
++}
++test('front preview mirrors only own stream; peer frame stays natural through swap',()=>{
++ const f=fixture();f.draw();assert.equal(f.els['#local-video'].style.transform,'scaleX(-1)');assert.equal(f.els['#remote-video'].style.transform,'none');
++ f.c.swapped=true;f.draw();assert.equal(f.els['#remote-video'].style.transform,'scaleX(-1)');assert.equal(f.els['#local-video'].style.transform,'none');
++ for(const el of Object.values(f.els)){assert.equal(el.style.objectFit,'contain');assert.equal(el.style.filter,'none');}
++});
++test('rear camera and local screen share are never mirrored',()=>{
++ const f=fixture();f.rear();f.draw();assert.equal(f.els['#local-video'].style.transform,'none');
++ f.c.extras.mode='screen';f.c.extras.facing='user';f.draw();assert.equal(f.els['#local-video'].style.transform,'none');
++});
+diff --git a/tests/test_madde10_call_screen_browser.py b/tests/test_madde10_call_screen_browser.py
+index 7ff305d..303db95 100644
+--- a/tests/test_madde10_call_screen_browser.py
++++ b/tests/test_madde10_call_screen_browser.py
+@@ -19,6 +19,7 @@ with sync_playwright() as p:
+   for video in (False,True):
+    for bt in (False,True):
+     page.evaluate('([v,b])=>draw(v,b)',[video,bt]);assert page.locator('.control').count()==5+bt
++    assert page.evaluate('''()=>{const n=document.querySelector('.call-peer-name').getBoundingClientRect(),e=document.querySelector('#call-security').getBoundingClientRect();return n.bottom<=e.top+1&&n.left>=0&&n.right<=innerWidth}'''),(w,h,video,bt,'name above security')
+     result=page.evaluate('''()=>{const c=document.querySelector('.call'),r=c.getBoundingClientRect(),dock=c.querySelector('.controls').getBoundingClientRect(),bs=[...c.querySelectorAll('.control button')].map(x=>x.getBoundingClientRect());return {fits:dock.left>=r.left-.5&&dock.right<=r.right+.5&&dock.bottom<=r.bottom+.5&&dock.top>=r.top,buttons:bs.every(x=>x.width>=44&&x.height>=44&&x.left>=dock.left&&x.right<=dock.right&&x.bottom<=dock.bottom),noOverlap:bs.every((x,i)=>bs.slice(i+1).every(y=>x.right<=y.left||y.right<=x.left||x.bottom<=y.top||y.bottom<=x.top)),timer:document.querySelector('#call-timer').textContent==='01:05',noQuality:!document.querySelector('#call-network').textContent}}''');assert all(result.values()),(w,h,video,bt,result)
+   print(f'PASS 4 audio/video/BT combinations at {w}x{h}')
+  assert page.evaluate('thumbnailCleanup()')=={'disconnected':1,'cleared':True};print('PASS entering call disconnects previous thumbnail observer once')
+diff --git a/web/app.js b/web/app.js
+index 72f43a7..613d0ea 100644
+--- a/web/app.js
++++ b/web/app.js
+@@ -3003,7 +3003,17 @@ function attachVideo() {
+   // Silence the outgoing surface before enabling the new remote audio owner.
+   if(c.swapped&&remote)remote.muted=true;if(!c.swapped&&local)local.muted=true;
+   attach(mini,c.extras?.remote==="off"?c.stream:c.remote,c.extras?.remote==="off");attach(remote,c.swapped?c.stream:c.remote,!!c.swapped);attach(local,c.swapped?c.remote:c.stream,!c.swapped);
+-  if(remote?.tagName==="VIDEO")remote.style.objectFit=(c.swapped?c.extras?.mode:c.extras?.remote)==="screen"?"contain":"";
++  // Presentation follows the stream, including preview swaps. Never mirror peer
++  // video or screen sharing; only the local front-camera preview is a mirror.
++  for(const el of [mini,remote,local]){
++    if(el?.tagName!=="VIDEO")continue;
++    const own=el.srcObject===c.stream;
++    const track=own?c.stream?.getVideoTracks()[0]:null;
++    const front=(track?.getSettings?.().facingMode||c.extras?.facing||'user')==='user';
++    el.style.transform=own&&front&&c.extras?.mode!=="screen"?'scaleX(-1)':'none';
++    el.style.objectFit='contain';
++    el.style.filter='none';
++  }
+   if(state.page==='call'&&c.video&&typeof bindCallVideoPrelude==='function'){const root=$('.fs-direct-call');if(root?.querySelector('.fs-call-prelude')&&(c.videoPreludeRoot!==root||c.videoPreludeStream!==remote?.srcObject)){c.videoPreludeDispose?.();c.videoPreludeRoot=root;c.videoPreludeStream=remote?.srcObject;c.videoPreludeDispose=bindCallVideoPrelude(root,remote,{valid:()=>state.call===c&&state.page==='call'&&!isLocked()});}}
+ }
+ function callElapsedLabel(c,now=Date.now()){
+@@ -3096,7 +3106,7 @@ function showCall() {
+     ["end-call", "phone-off", "Kapat", "red", null],
+   ];
+   const liveVideo=!!(c.remote&&c.video&&(!c.extras?.ready||c.extras.remote!=="off")&&(c.remote.getVideoTracks?.().some(t=>t.readyState!=="ended")??true));
+-  app.innerHTML = `<section class="call fs-premium fs-direct-call ${c.video?"fs-video-call":"fs-audio-call"} ${liveVideo?"fs-video-live":""}" data-call-phase="${callVisualPhase(c)}" aria-label="${c.video?"Görüntülü":"Sesli"} görüşme">${liveVideo ? '<video class="remote" id="remote-video" autoplay playsinline></video>' : '<audio id="remote-video" autoplay></audio>'}${c.video&&(!c.extras?.ready||c.extras.remote!=="off")&&typeof callPreludeMarkup==='function'?callPreludeMarkup():''}<header style="width:100%;z-index:3;background:none;border:0">${button("call-back", "back", "Sohbete dön")}<button class="call-security" id="call-security" type="button" data-action="verification" aria-label="Arama güvenlik kodu" aria-expanded="false">${callSecurityMarkup(c)}</button><button type="button" id="call-security-confirm" class="call-security-confirm" data-action="verify-call" hidden>Emojiler eşleşiyor</button></header><div class="person">${liveVideo ? "" : `<div class="call-avatar-frame">${avatar(c.peer,true)}</div>`}<h2 dir="auto">${escape(c.peer?.name||"Görüşme")}</h2><p id="call-timer" class="timer">${escape(callElapsedLabel(c))}</p><small id="call-network" role="status" aria-live="polite">${escape(c.started&&c.pc?.connectionState!=="connected"?(c.networkLabel||""):"")}</small></div>${c.extras?.mode==="screen"?'<button class="call-share-stop" data-action="call-stop-sharing">Ekran paylaşımını durdur</button>':""}${c.video && (!c.extras?.ready||c.extras.mode!=="off") ? '<video class="local" id="local-video" autoplay muted playsinline role="button" tabindex="0" aria-label="Görüntüleri değiştir; sürükleyerek taşı"></video>' : ""}<div class="controls" role="group" aria-label="Görüşme kontrolleri">${controls.map(([a,i,l,cl,pressed])=>`<div class="control"><button type="button" data-action="${a}" class="${cl}" aria-label="${escape(l)}" ${pressed===null?'':`aria-pressed="${!!pressed}"`}>${icon(i)}</button><span>${escape(l)}</span></div>`).join("")}</div></section>`;
++  app.innerHTML = `<section class="call fs-premium fs-direct-call ${c.video?"fs-video-call":"fs-audio-call"} ${liveVideo?"fs-video-live":""}" data-call-phase="${callVisualPhase(c)}" aria-label="${c.video?"Görüntülü":"Sesli"} görüşme">${liveVideo ? '<video class="remote" id="remote-video" autoplay playsinline></video>' : '<audio id="remote-video" autoplay></audio>'}${c.video&&(!c.extras?.ready||c.extras.remote!=="off")&&typeof callPreludeMarkup==='function'?callPreludeMarkup():''}<header style="width:100%;z-index:3;background:none;border:0">${button("call-back", "back", "Sohbete dön")}<span class="call-peer-name" dir="auto">${escape(c.peer?.name||"Görüşme")}</span><button class="call-security" id="call-security" type="button" data-action="verification" aria-label="Arama güvenlik kodu" aria-expanded="false">${callSecurityMarkup(c)}</button><button type="button" id="call-security-confirm" class="call-security-confirm" data-action="verify-call" hidden>Emojiler eşleşiyor</button></header><div class="person">${liveVideo ? "" : `<div class="call-avatar-frame">${avatar(c.peer,true)}</div>`}<h2 dir="auto">${escape(c.peer?.name||"Görüşme")}</h2><p id="call-timer" class="timer">${escape(callElapsedLabel(c))}</p><small id="call-network" role="status" aria-live="polite">${escape(c.started&&c.pc?.connectionState!=="connected"?(c.networkLabel||""):"")}</small></div>${c.extras?.mode==="screen"?'<button class="call-share-stop" data-action="call-stop-sharing">Ekran paylaşımını durdur</button>':""}${c.video && (!c.extras?.ready||c.extras.mode!=="off") ? '<video class="local" id="local-video" autoplay muted playsinline role="button" tabindex="0" aria-label="Görüntüleri değiştir; sürükleyerek taşı"></video>' : ""}<div class="controls" role="group" aria-label="Görüşme kontrolleri">${controls.map(([a,i,l,cl,pressed])=>`<div class="control"><button type="button" data-action="${a}" class="${cl}" aria-label="${escape(l)}" ${pressed===null?'':`aria-pressed="${!!pressed}"`}>${icon(i)}</button><span>${escape(l)}</span></div>`).join("")}</div></section>`;
+   c.renderedMediaLayout=callMediaLayout(c);
+   void refreshCallVerification(c);
+   attachVideo();
+diff --git a/web/call-quality.js b/web/call-quality.js
+index 6951410..4e27004 100644
+--- a/web/call-quality.js
++++ b/web/call-quality.js
+@@ -1,7 +1,7 @@
+ // Full-HD / 30 FPS is a camera preference, never a mandatory constraint or cap.
+ // Requesting 4K on every phone needlessly loads the capture/encoder pipeline.
+-export function videoCaptureConstraints(){
+-  return {facingMode:'user',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}};
++export function videoCaptureConstraints({portrait=globalThis.matchMedia?.('(orientation: portrait)')?.matches??false}={}){
++  return {facingMode:'user',width:{ideal:portrait?1080:1920},height:{ideal:portrait?1920:1080},frameRate:{ideal:30}};
+ }
+ function finite(v){return typeof v==='number'&&Number.isFinite(v);}
+ function video(r){return (r.kind||r.mediaType)==='video';}
+diff --git a/web/polish.css b/web/polish.css
+index f643199..7ffe3bb 100644
+--- a/web/polish.css
++++ b/web/polish.css
+@@ -75,3 +75,10 @@ dialog:has(.media-editor-full) .story-compose{height:100%;max-height:none;margin
+ .fs-direct-call>.person{position:relative;z-index:2}.fs-direct-call>.controls{position:relative;z-index:4}.fs-direct-call.fs-video-awaiting:not(.fs-video-live)>.person{justify-content:flex-start;padding-top:14px}
+ .fs-direct-call:not(.fs-video-awaiting) .fs-call-prelude *{animation-play-state:paused!important}.fs-call-prelude{contain:layout paint}
+ #modal.profile-viewer.profile-viewer-full>h2,#modal.profile-viewer.profile-viewer-full>.profile-zoom-controls,#modal.profile-viewer.profile-viewer-full>.profile-viewer-hint{display:none}
++
++/* Keep the whole camera frame visible without cropping faces. */
++.fs-premium.call.fs-direct-call video.remote{object-fit:contain;object-position:center;background:#080d12;filter:none}
++.fs-premium.call.fs-direct-call header:has(#call-security){display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 44px;box-sizing:border-box;min-height:76px}
++.fs-direct-call .call-peer-name{display:block;max-width:100%;font-size:18px;font-weight:600;line-height:1.25;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 4px #000}
++.fs-premium.call.fs-direct-call>.person>h2{display:none}
++.fs-premium.call.fs-direct-call.fs-video-live>.person{flex:0 0 auto;padding:3px;justify-content:flex-start}

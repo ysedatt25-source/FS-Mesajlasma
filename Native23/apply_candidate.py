@@ -316,6 +316,8 @@ if "fs-background-call" not in old_attach or "attachGroupMedia(c)" not in old_at
     raise SystemExit("Unexpected direct call audio layout")
 new_attach=old_attach[:first]+'''  function attach(el,stream){
     if(!el)return;
+    // Preserve original front self-preview mirroring; never mirror peer or shared screen.
+    if(el.tagName==='VIDEO'){const track=stream?.getVideoTracks?.()[0],own=stream===c.stream,screen=own&&c.extras?.mode==='screen',facing=track?.getSettings?.().facingMode||c.extras?.facing;el.style.transform=own&&!screen&&facing==='user'?'scaleX(-1)':'none';el.style.filter='none';el.style.objectFit='contain';}
     el.muted=true;
     if(el.srcObject!==(stream||null))el.srcObject=stream||null;
     if(stream&&el.tagName==="VIDEO"&&el.paused)el.play?.().catch(()=>{});

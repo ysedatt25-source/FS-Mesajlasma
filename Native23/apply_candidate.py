@@ -31,10 +31,38 @@ replace_once(push, '   JSONObject call=result.optJSONObject("ringing");',
 replace_once(push, '    CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));}',
     '    boolean posted=CallAlert.post(this,call.optString("callId"),call.optLong("remainingMs",0),call.optBoolean("video",false),true,call.optBoolean("silent",false));android.util.Log.i("FSCallRing",posted?"call alert accepted":"call alert rejected");}')
 
+# Native24: install the shared audio policy and Android send feedback.
+java_dir = base / "java/com/fs/mesajlasma"
+policy = java_dir / "AudioFeedbackPolicy.java"
+feedback = java_dir / "MessageSendFeedback.java"
+for target in (policy, feedback):
+    if target.exists():
+        raise SystemExit(f"Unexpected existing {target}")
+    target.write_bytes((Path("/tmp/fs-repository/Native24") / target.name).read_bytes())
+activity = java_dir / "MainActivity.java"
+replace_once(activity,
+    '@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}',
+    '''@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}
+  @JavascriptInterface public void messageSendSound(){runOnUiThread(()->{if(hasWindowFocus()&&!isFinishing())MessageSendFeedback.play(MainActivity.this);});}''')
+app = root / "web/app.js"
+# Only a newly created message (HTTP 201), never a failed request, GET, edit,
+# reaction update endpoint, or duplicate acknowledgement (HTTP 200).
+# Keep the hook inside the API's already validated session boundary.
+old = '  checkRequest();\n  return data;\n}\nasync function keyFor(peer)'
+new = '''  checkRequest();
+  if(response.status===201 && String(options.method||"GET").toUpperCase()==="POST"
+      && /^\\/rooms\\/[^/?]+\\/messages$/.test(path) && !document.hidden && state.page==="chat"){
+    try{window.FSNative?.messageSendSound?.();}catch{}
+  }
+  return data;
+}
+async function keyFor(peer)'''
+replace_once(app, old, new)
+
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, feedback, activity, app)}
 seen = set()
 out = []
 for line in lines:
@@ -50,4 +78,4 @@ for key,p in changed.items():
     if key not in seen:
         out.append(hashlib.sha256(p.read_bytes()).hexdigest() + "  " + key)
 hashes.write_text("\n".join(out)+"\n",encoding="utf-8")
-print("Native23 candidate: source anchors verified; native ringtone service integrated.")
+print("Native24 candidate: shared sound policy, call lifecycle and message acknowledgement integrated.")

@@ -44,7 +44,7 @@ replace(incoming,"  KeyguardManager keyguard=getSystemService(KeyguardManager.cl
   KeyguardManager keyguard=getSystemService(KeyguardManager.class);''')
 app=root/"web/app.js"
 replace(app,"window.FSApp.pause = ",'''// This is lock-only, never an alternate unlock. Refuse to disrupt an established call.
-window.FSApp.lockForNativeCall=()=>{
+if(window.FSApp) window.FSApp.lockForNativeCall=()=>{
   if(!bootReady||state.page==="setup"||(state.call&&(!state.call.incoming||state.call.accepting||state.call.started)))return false;
   showLock();return isLocked();
 };

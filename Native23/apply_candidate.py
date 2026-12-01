@@ -4,9 +4,6 @@ Abort on any unexpected source shape; do not overwrite unrelated changes."""
 from pathlib import Path
 import hashlib
 import re
-import math
-import struct
-import wave
 root = Path(".")
 base = root / "android/app/src/main"
 alert = base / "java/com/fs/mesajlasma/CallAlert.java"
@@ -67,23 +64,10 @@ diagnostics = java_dir / "AudioDiagnostics.java"
 diagnostics.write_bytes(Path("/tmp/fs-repository/Native26/AudioDiagnostics.java").read_bytes())
 message_notice = java_dir / "MessageNotice.java"
 replace_once(message_notice, "n.notify(TAG+room,20,b.build());", "AudioCenter.messageNotice(c,TAG+room,20,b.build());")
-# Original brief two-tone PCM, no externally licensed sound.
-tone = base / "res/raw/fs_message_sent.wav"
-rate=22050
-frames=[]
-for i in range(round(rate*.18)):
-    t=i/rate
-    fade=min(1,t/.008,max(0,(.18-t)/.05))
-    value=.22*fade*(math.sin(2*math.pi*760*t)+.55*math.sin(2*math.pi*1120*t))
-    frames.append(round(32767*value))
-with wave.open(str(tone),"wb") as f:
-    f.setparams((1,2,rate,0,"NONE","not compressed"))
-    f.writeframes(struct.pack("<"+"h"*len(frames),*frames))
 activity = java_dir / "MainActivity.java"
 replace_once(activity,
     '@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}',
     '''@JavascriptInterface public void visibleMessageRoom(String room){MessageNotice.visibleRoom(room);}
-  @JavascriptInterface public void messageSendSound(){runOnUiThread(()->{if(resumed&&!isFinishing()&&!isDestroyed()){AudioDiagnostics.event(MainActivity.this,"MESSAGE: bridge invoked");AudioCenter.sent(MainActivity.this);}});}
   @JavascriptInterface public void showAudioDiagnostics(){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())AudioDiagnostics.show(MainActivity.this);});}''')
 # Remove the separate activity-owned ringtone preview player. Explicit previews use AudioCenter.
 activity_src=activity.read_text(encoding="utf-8")
@@ -100,20 +84,6 @@ replace_once(preview_test,
     r'''const center=readFileSync(new URL('../android/app/src/main/java/com/fs/mesajlasma/AudioCenter.java',import.meta.url),'utf8');assert.match(src,/AudioCenter\.preview\(this,id\)/);assert.match(src,/AudioCenter\.stopPreview\(\)/);assert.match(center,/play\(c,uri,PREVIEW,true\)/);assert.match(center,/p\.setLooping\(loop\)/);assert.match(center,/if\(kind==PREVIEW\)MAIN\.postDelayed\(\(\)->\{if\(player==ready&&owner==PREVIEW\)releasePlayer\(\);\},30000\)/);''')
 
 app = root / "web/app.js"
-# Route real successful sends, not generic HTTP requests or background queue retries.
-# The existing encrypted send() already validates the session after API completion.
-replace_once(app, "async function send(payload, room = state.room, fixedId = null, options = {}) {",
-    '''const fsSentFeedbackHistory=new Set();
-function fsSentFeedback(id,payload,room,options){
-  if(options.fromQueue||["reaction","vote"].includes(payload.type)||state.page!=="chat"||state.room?.id!==room.id||fsSentFeedbackHistory.has(id))return;
-  fsSentFeedbackHistory.add(id);
-  if(fsSentFeedbackHistory.size>128)fsSentFeedbackHistory.delete(fsSentFeedbackHistory.values().next().value);
-  try{window.FSNative?.messageSendSound?.();}catch{}
-}
-async function send(payload, room = state.room, fixedId = null, options = {}) {''')
-replace_once(app, "assertEpoch(epoch);state.cache.set(id, { ...record, payload });",
-    "assertEpoch(epoch);state.cache.set(id, { ...record, payload });fsSentFeedback(id,payload,room,options);")
-
 # Keep the existing ringtone preferences, and append a user-visible diagnostic entry.
 replace_once(app, "$('#ringtone-form').onsubmit=",
     '''if(typeof window.FSNative?.showAudioDiagnostics==='function'){
@@ -482,7 +452,7 @@ test("native ringing is not dependent on WebView focus; calculator still revokes
 # Preserve exact pinned base verification and record the candidate source identity.
 hashes = root / "FS-FINAL-SHA256.txt"
 lines = hashes.read_text(encoding="utf-8").splitlines()
-changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, tone, message_notice, style, dock_test, ringtones, preview_test, channel_test, audio_ui_test, presentation_test, locked_call_test)}
+changed = {str(p):p for p in (alert, manifest, service, push, policy, activity, app, media_editor, diagnostics, message_notice, style, dock_test, ringtones, preview_test, channel_test, audio_ui_test, presentation_test, locked_call_test)}
 seen = set()
 out = []
 for line in lines:
@@ -498,4 +468,4 @@ for key,p in changed.items():
     if key not in seen:
         out.append(hashlib.sha256(p.read_bytes()).hexdigest() + "  " + key)
 hashes.write_text("\n".join(out)+"\n",encoding="utf-8")
-print("Native26 candidate: unified call and message audio center integrated; legacy playback classes not installed.")
+print("Native26 base: unified call audio center integrated; incoming message notification policy retained.")

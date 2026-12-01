@@ -1,6 +1,6 @@
 package com.fs.mesajlasma;
 
-/** Pure policy shared by message send and incoming call sound; Android normal=2, vibrate=1, silent=0. */
+/** Pure incoming call sound and vibration policy; Android normal=2, vibrate=1, silent=0. */
 final class AudioFeedbackPolicy {
     static boolean sound(int mode, int volume, boolean interruptionsAllowed, boolean wanted) {
         return mode == 2 && volume > 0 && interruptionsAllowed && wanted;

@@ -6,14 +6,14 @@ import android.media.*;
 import android.net.Uri;
 import android.os.*;
 
-/** Single owner of incoming call ringtone, call vibration and sent-message feedback.
+/** Single owner of incoming call ringtone, call vibration and ringtone previews.
  * Android owns notification visibility/permissions; transport and PIN state remain in CallAlert.
  * All player and vibrator operations are serialized on the main looper.
  */
 public final class AudioCenter extends Service {
     private static final int NOTICE=11;
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
-    private static final int NONE=0, SENT=1, RING=2, PREVIEW=3;
+    private static final int NONE=0, RING=2, PREVIEW=3;
     private static MediaPlayer player;
     private static int owner=NONE;
     private static boolean prepared;
@@ -75,7 +75,7 @@ public final class AudioCenter extends Service {
                 if(kind==RING&&!CallAlert.visible(c,ringingId)){releasePlayer();return;}
                 try{
                     if(kind==PREVIEW&&!CallAlert.currentId(c).isEmpty()&&CallAlert.visible(c,CallAlert.currentId(c))){releasePlayer();return;}
-                    prepared=true;ready.start();log(c,kind==RING?"CALL: player started":kind==PREVIEW?"PREVIEW: player started":"MESSAGE: player started");
+                    prepared=true;ready.start();log(c,kind==RING?"CALL: player started":"PREVIEW: player started");
                     if(kind==PREVIEW)MAIN.postDelayed(()->{if(player==ready&&owner==PREVIEW)releasePlayer();},30000);
                 }
                 catch(RuntimeException e){log(c,"AUDIO: start error "+e.getClass().getSimpleName());releasePlayer();}
@@ -84,7 +84,7 @@ public final class AudioCenter extends Service {
                 if(player==failed){log(c,"AUDIO: media error "+what+"/"+extra);releasePlayer();}
                 return true;
             });
-            p.setOnCompletionListener(done->{if(player==done){log(c,"MESSAGE: playback completed");releasePlayer();}});
+            p.setOnCompletionListener(done->{if(player==done){log(c,"AUDIO: playback completed");releasePlayer();}});
             prepareDeadline=SystemClock.elapsedRealtime()+3000;
             p.prepareAsync();
         }catch(Exception e){log(c,"AUDIO: data source error "+e.getClass().getSimpleName());releasePlayer();}
@@ -103,21 +103,6 @@ public final class AudioCenter extends Service {
             else log(c,"PREVIEW: selected ringtone unavailable");
             MediaPlayer expected=player;
             MAIN.postDelayed(()->{if(player==expected&&owner==PREVIEW&&!prepared)releasePlayer();},3500);
-        });
-    }
-    static void sent(Context context){
-        Context c=context.getApplicationContext();
-        MAIN.post(()->{
-            String pending=CallAlert.currentId(c);
-            if(!pending.isEmpty()&&CallAlert.visible(c,pending)){log(c,"MESSAGE: incoming call owns audio");return;}
-            AudioManager a=c.getSystemService(AudioManager.class);
-            if(!AudioFeedbackPolicy.sound(a.getRingerMode(),a.getStreamVolume(AudioManager.STREAM_RING),interruptions(c),true)){
-                log(c,"MESSAGE: phone sound policy blocked playback");return;
-            }
-            play(c,Uri.parse("android.resource://"+c.getPackageName()+"/raw/fs_message_sent"),SENT,false);
-            MediaPlayer expected=player;
-            MAIN.postDelayed(()->{if(player==expected&&owner==SENT){log(c,"MESSAGE: playing="+playing());}},100);
-            MAIN.postDelayed(()->{if(player==expected&&owner==SENT)releasePlayer();},3500);
         });
     }
     /** All authenticated incoming message notifications retain the user's Android channel policy. */

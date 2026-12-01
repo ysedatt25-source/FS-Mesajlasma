@@ -65,7 +65,6 @@ final class AudioDiagnostics {
         tv.setText(snapshot);tv.setTextIsSelectable(true);tv.setPadding(24,16,24,16);sc.addView(tv);
         new AlertDialog.Builder(a).setTitle("Ses ve çağrı tanılama").setView(sc)
           .setPositiveButton("Raporu kopyala",(d,w)->a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("FS ses tanılama",snapshot)))
-          .setNeutralButton("Mesaj sesini dene",(d,w)->AudioCenter.sent(a))
           .setNegativeButton("Kapat",null).show();
     }
     private AudioDiagnostics(){}

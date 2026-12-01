@@ -231,19 +231,19 @@ jobs:
             python3 tools/ci_source_identity.py check-build
             sdkmanager 'build-tools;35.0.0'
             bash tools/sign_push_ci.sh
-            # Distinct Native30 name for the device-test package; preserve original signing artifacts.
-            mkdir -p build/ci/native30-delivery
+            # Distinct audio-only maintenance package; preserve original signing artifacts.
+            mkdir -p build/ci/native31-audio-delivery
             mapfile -t apks < <(find build/ci/signed -type f -name '*.apk')
             test "${#apks[@]}" -eq 1
-            cp "${apks[0]}" build/ci/native30-delivery/FS-Mesajlasma-34.32-Native30.apk
-            (cd build/ci/native30-delivery && sha256sum FS-Mesajlasma-34.32-Native30.apk > SHA256SUMS.txt)
+            cp "${apks[0]}" build/ci/native31-audio-delivery/FS-Mesajlasma-34.32-Native31-AudioFix.apk
+            (cd build/ci/native31-audio-delivery && sha256sum FS-Mesajlasma-34.32-Native31-AudioFix.apk > SHA256SUMS.txt)
           no_output_timeout: 20m
       - store_artifacts:
           path: build/ci/signed
           destination: signed-device-test-candidate
       - store_artifacts:
-          path: build/ci/native30-delivery
-          destination: Native30-APK
+          path: build/ci/native31-audio-delivery
+          destination: Native31-AudioFix-APK
 workflows:
   fs-34-32-final-candidate:
     jobs:
